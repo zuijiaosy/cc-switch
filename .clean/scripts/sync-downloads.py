@@ -26,6 +26,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "server"))
+from _protocol import expected_assets, expected_updates
+
 SUMS = "SHA256SUMS.txt"
 SUMS_SIG = SUMS + ".sig"
 PROVENANCE = "clean-build-provenance.json"
@@ -156,26 +159,6 @@ def json_bytes(raw: bytes, label: str) -> dict:
         raise SyncError(f"Invalid JSON: {label}") from error
     require(isinstance(value, dict), f"Expected a JSON object: {label}")
     return value
-
-
-def expected_updates(version: str) -> dict[str, str]:
-    prefix = f"CC-Switch-v{version}"
-    files = {"darwin-aarch64": f"{prefix}-macOS.tar.gz", "darwin-x86_64": f"{prefix}-macOS.tar.gz",
-             "windows-x86_64": f"{prefix}-Windows.msi", "windows-aarch64": f"{prefix}-Windows-arm64.msi"}
-    for arch, filename_arch in (("x86_64", "x86_64"), ("aarch64", "arm64")):
-        for extension, suffix in (("AppImage", ""), ("deb", "-deb"), ("rpm", "-rpm")):
-            files[f"linux-{arch}{suffix}"] = f"{prefix}-Linux-{filename_arch}.{extension}"
-    return files
-
-
-def expected_assets(version: str) -> set[str]:
-    updates = set(expected_updates(version).values())
-    prefix = f"CC-Switch-v{version}"
-    return updates | {name + ".sig" for name in updates} | {
-        f"{prefix}-Clean-Source.tar.gz", f"{prefix}-macOS.dmg", f"{prefix}-macOS.zip",
-        f"{prefix}-Windows-Portable.zip", f"{prefix}-Windows-arm64-Portable.zip",
-        "latest.json", PROVENANCE, SUMS, SUMS_SIG,
-    }
 
 
 def parse_checksums(raw: bytes) -> dict[str, str]:
@@ -364,7 +347,7 @@ def github_release(http: Http, settings: Settings) -> dict[str, dict]:
     release = json_bytes(http.small(url, kind="api", token=settings.token), "GitHub release")
     require(release.get("tag_name") == settings.tag and release.get("draft") is False and release.get("prerelease") is False
             and release.get("published_at"), "Only an already published stable clean release can be synchronized")
-    version, _, _ = parse_tag(settings.tag)
+    version, revision, _ = parse_tag(settings.tag)
     assets = release.get("assets")
     require(isinstance(assets, list) and 0 < len(assets) <= 128, "Invalid GitHub release asset list")
     indexed = {}
@@ -376,7 +359,7 @@ def github_release(http: Http, settings: Settings) -> dict[str, dict]:
         require(asset.get("browser_download_url") == expected and asset.get("state") == "uploaded" and integer(asset.get("size"), 1),
                 f"Unexpected asset URL, upload state or size: {name}")
         indexed[name] = asset
-    require(set(indexed) == expected_assets(version), "Release asset set is incomplete or contains unexpected files")
+    require(set(indexed) == expected_assets(version, revision), "Release asset set is incomplete or contains unexpected files")
     return indexed
 
 
@@ -392,8 +375,8 @@ def validate_provenance(provenance: dict, settings: Settings, checksums: dict[st
 
 
 def validate_manifest(manifest: dict, settings: Settings, signatures: dict[str, str]) -> None:
-    version, _, _ = parse_tag(settings.tag)
-    expected = expected_updates(version)
+    version, revision, _ = parse_tag(settings.tag)
+    expected = expected_updates(version, revision)
     require(manifest.get("version") == version and isinstance(manifest.get("platforms"), dict)
             and set(manifest["platforms"]) == set(expected), "Updater manifest version or platform set is incorrect")
     for platform, name in expected.items():
@@ -442,8 +425,8 @@ def download_release(http: Http, settings: Settings, channel: dict, directory: P
     provenance = json_bytes((directory / PROVENANCE).read_bytes(), PROVENANCE)
     validate_provenance(provenance, settings, checksums)
     manifest = json_bytes((directory / "latest.json").read_bytes(), "GitHub latest.json")
-    version, _, _ = parse_tag(settings.tag)
-    signatures = {name: (directory / (name + ".sig")).read_text("ascii").strip() for name in set(expected_updates(version).values())}
+    version, revision, _ = parse_tag(settings.tag)
+    signatures = {name: (directory / (name + ".sig")).read_text("ascii").strip() for name in set(expected_updates(version, revision).values())}
     validate_manifest(manifest, settings, signatures)
     for name, signature in signatures.items():
         verify_minisign(directory / name, signature.encode("ascii"), settings.public_key)
@@ -588,8 +571,8 @@ def verify_public_assets(http: Http, release: VerifiedRelease) -> None:
 
 def mapped_manifest(original: dict, base: str, tag: str) -> dict:
     mapped = json.loads(json.dumps(original))
-    version, _, _ = parse_tag(tag)
-    for platform, name in expected_updates(version).items():
+    version, revision, _ = parse_tag(tag)
+    for platform, name in expected_updates(version, revision).items():
         mapped["platforms"][platform]["url"] = f"{base}/releases/{tag}/{name}"
     return mapped
 
@@ -604,11 +587,11 @@ def superseding_manifest(http: Http, release: VerifiedRelease, tag: str, directo
     path.write_bytes(sums)
     verify_minisign(path, signature, settings.public_key)
     checksums = parse_checksums(sums)
-    version, _, _ = parse_tag(tag)
-    require(set(checksums) == expected_assets(version) - {SUMS, SUMS_SIG}, "Newer stable release checksum set is incomplete")
+    version, revision, _ = parse_tag(tag)
+    require(set(checksums) == expected_assets(version, revision) - {SUMS, SUMS_SIG}, "Newer stable release checksum set is incomplete")
     values = {}
     signatures = {}
-    for name in [PROVENANCE, "latest.json", *sorted({name + ".sig" for name in expected_updates(version).values()})]:
+    for name in [PROVENANCE, "latest.json", *sorted({name + ".sig" for name in expected_updates(version, revision).values()})]:
         raw = http.small(prefix + name, kind="mirror", base=settings.base)
         require(hashlib.sha256(raw).hexdigest() == checksums[name], f"Newer stable signed metadata hash mismatch: {name}")
         if name.endswith(".sig"):

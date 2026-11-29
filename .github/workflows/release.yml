@@ -236,7 +236,17 @@ jobs:
 
       - name: Build Tauri App (Windows)
         if: runner.os == 'Windows'
-        run: pnpm tauri build
+        shell: pwsh
+        run: |
+          $config = Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json
+          if ($config.bundle.createUpdaterArtifacts) {
+            $overlay = Join-Path $env:RUNNER_TEMP 'windows-updater.json'
+            '{"bundle":{"createUpdaterArtifacts":"v1Compatible"}}' | Set-Content -LiteralPath $overlay -Encoding utf8
+            "EXPECT_WINDOWS_UPDATER_ZIP=true" >> $env:GITHUB_ENV
+            pnpm tauri build --config $overlay
+          } else {
+            pnpm tauri build
+          }
 
       - name: Build Tauri App (Linux)
         if: runner.os == 'Linux'
@@ -418,25 +428,20 @@ jobs:
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force -Path release-assets | Out-Null
           $VERSION = $env:GITHUB_REF_NAME  # e.g., v3.5.0
-          # 仅打包 MSI 安装器 + .sig（用于 Updater）
+          # 安装版 ZIP 与便携版分别发布。
           $msi = Get-ChildItem -Path 'src-tauri/target/release/bundle/msi' -Recurse -Include *.msi -ErrorAction SilentlyContinue | Select-Object -First 1
           if ($null -eq $msi) {
             # 兜底：全局搜索 .msi
             $msi = Get-ChildItem -Path 'src-tauri/target/release/bundle' -Recurse -Include *.msi -ErrorAction SilentlyContinue | Select-Object -First 1
           }
-          if ($null -ne $msi) {
-            $dest = "CC-Switch-$VERSION-Windows.msi"
-            Copy-Item $msi.FullName (Join-Path release-assets $dest)
-            Write-Host "Installer copied: $dest"
-            $sigPath = "$($msi.FullName).sig"
-            if (Test-Path $sigPath) {
-              Copy-Item $sigPath (Join-Path release-assets ("$dest.sig"))
-              Write-Host "Signature copied: $dest.sig"
-            } else {
-              Write-Warning "Signature not found for $($msi.Name)"
-            }
+          if ($null -eq $msi) { throw 'No Windows MSI installer found' }
+          $dest = "release-assets/CC-Switch-$VERSION-Windows.msi.zip"
+          $nativeZip = "$($msi.FullName).zip"
+          if ($env:EXPECT_WINDOWS_UPDATER_ZIP -eq 'true') {
+            Copy-Item -LiteralPath $nativeZip -Destination $dest
+            Copy-Item -LiteralPath "$nativeZip.sig" -Destination "$dest.sig"
           } else {
-            Write-Warning 'No Windows MSI installer found'
+            Compress-Archive -LiteralPath $msi.FullName -DestinationPath $dest -Force
           }
           # 绿色版（portable）：仅可执行文件打 zip（不参与 Updater）
           $exeCandidates = @(
@@ -568,7 +573,7 @@ jobs:
             ### 下载
 
             - **macOS**: `CC-Switch-${{ github.ref_name }}-macOS.dmg`（推荐）或 `CC-Switch-${{ github.ref_name }}-macOS.zip`（解压即用）
-            - **Windows**: `CC-Switch-${{ github.ref_name }}-Windows.msi`（安装版）或 `CC-Switch-${{ github.ref_name }}-Windows-Portable.zip`（绿色版）
+            - **Windows**: [下载安装版 ZIP](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/CC-Switch-${{ github.ref_name }}-Windows.msi.zip)，解压后运行 MSI。绿色版为 `CC-Switch-${{ github.ref_name }}-Windows-Portable.zip`。
             - **Linux (x86_64)**: `CC-Switch-${{ github.ref_name }}-Linux-x86_64.AppImage` / `.deb` / `.rpm`
             - **Linux (ARM64)**: `CC-Switch-${{ github.ref_name }}-Linux-arm64.AppImage` / `.deb` / `.rpm`
 
@@ -635,7 +640,7 @@ jobs:
                 linux_arm64_url="$url"; linux_arm64_sig="$sig_content";;
               *-Linux-x86_64.AppImage|*-Linux-x86_64.appimage)
                 linux_x64_url="$url"; linux_x64_sig="$sig_content";;
-              *.msi|*.exe)
+              *.msi.zip)
                 win_url="$url"; win_sig="$sig_content";;
             esac
           done

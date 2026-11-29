@@ -16,7 +16,8 @@
     "openclaw",
     "opencode",
     "pi",
-    "workbuddy"
+    "workbuddy",
+    "zcode"
   ],
   "preset_files": [
     "src/config/claudeDesktopProviderPresets.ts",
@@ -35,7 +36,8 @@
     "src/config/opencodeProviderPresets.ts",
     "src/config/piProviderPresets.ts",
     "src/config/universalProviderPresets.ts",
-    "src/config/workbuddyProviderPresets.ts"
+    "src/config/workbuddyProviderPresets.ts",
+    "src/config/zcodeProviderPresets.ts"
   ],
   "provider_forms": [
     "src/components/providers/forms/ClaudeDesktopProviderForm.tsx",
@@ -64,9 +66,10 @@
     "src/components/providers/forms/OpenClawFormFields.tsx": 8,
     "src/components/providers/forms/OpenCodeFormFields.tsx": 8,
     "src/components/providers/forms/PiProviderForm.tsx": 7,
-    "src/components/providers/forms/ProviderForm.tsx": 47,
+    "src/components/providers/forms/ProviderForm.tsx": 51,
     "src/components/providers/forms/ProviderPresetSelector.tsx": 6,
     "src/components/providers/forms/WorkBuddyProviderForm.tsx": 7,
+    "src/components/providers/forms/ZCodeFormFields.tsx": 8,
     "src/components/providers/forms/hooks/useApiKeyLink.ts": 8,
     "src/components/providers/forms/presetGroups.ts": 1,
     "src/components/providers/forms/shared/ApiKeySection.tsx": 5,

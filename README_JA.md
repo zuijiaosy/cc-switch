@@ -273,7 +273,7 @@ CC Switch は「最小限の介入」という設計原則に従っています�
 
 ### Windows ユーザー
 
-[Releases](../../releases) ページから最新版の `CC-Switch-v{version}-Windows.msi` インストーラー、またはポータブル版 `CC-Switch-v{version}-Windows-Portable.zip` をダウンロード。
+[ダウンロードページ](https://ccswitch.codexzh.com/#downloads)で Windows x64 または ARM64 のインストーラー ZIP を選んでください。ZIP を展開し、中の MSI をダブルクリックしてインストールします。ポータブル版は [Releases](../../releases) の `-Portable.zip` からダウンロードできます。
 
 ### macOS ユーザー
 

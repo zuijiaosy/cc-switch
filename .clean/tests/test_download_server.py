@@ -81,14 +81,14 @@ class DownloadPublisher(unittest.TestCase):
         if tag in self.bundles:
             return dict(self.bundles[tag])
         version, revision, _ = server.parse_tag(tag)
-        names = server.expected_assets(version) - {server.PROVENANCE, server.SUMS, server.SUMS_SIG, "latest.json"}
+        names = server.expected_assets(version, revision) - {server.PROVENANCE, server.SUMS, server.SUMS_SIG, "latest.json"}
         files = {name: (b"Test installation payload: " + name.encode() + b"\n" + b"A" * 1024) for name in names if not name.endswith(".sig")}
-        for name in sorted(set(server.expected_updates(version).values())):
+        for name in sorted(set(server.expected_updates(version, revision).values())):
             files[name + ".sig"] = self.sign(files[name])
         files["latest.json"] = server.encoded({"version": version, "notes": "Test release", "pub_date": "2026-11-20T00:00:00Z", "platforms": {
             platform: {"url": f"https://github.com/example/cc-switch/releases/download/{tag}/{name}",
                        "signature": files[name + ".sig"].decode("ascii").strip()}
-            for platform, name in server.expected_updates(version).items()}})
+            for platform, name in server.expected_updates(version, revision).items()}})
         files[server.PROVENANCE] = server.encoded({"schema": 1, "repository": "example/cc-switch", "release_tag": tag,
                                                   "version": version, "revision": revision, "signed_updates": True,
                                                   "updater_public_key": self.key, "asset_sha256": {}})
@@ -142,7 +142,7 @@ class DownloadPublisher(unittest.TestCase):
         self.assertEqual(os.readlink(self.publisher.public / "stable"), f"releases/{tag}/channel")
         original = json.loads(files["latest.json"])
         latest = json.loads((self.publisher.public / "stable/latest.json").read_text())
-        for platform, name in server.expected_updates("4.0.35").items():
+        for platform, name in server.expected_updates("4.0.35", 2).items():
             self.assertEqual(latest["platforms"][platform]["url"], f"{self.publisher.base}/releases/{tag}/{name}")
             self.assertEqual(latest["platforms"][platform]["signature"], original["platforms"][platform]["signature"])
         self.assertEqual(stat.S_IMODE(next(self.publisher.receipts.glob("*.json")).stat().st_mode), 0o640)
@@ -179,6 +179,18 @@ class DownloadPublisher(unittest.TestCase):
         for text in ("CodexZH", "CcodeZH", "衍生构建", "并非 CC Switch 官方发布", "https://github.com/example/cc-switch",
                      "https://github.com/farion1231/cc-switch/releases/tag/v4.0.35", "完整构建源码"):
             self.assertIn(text, page)
+
+    def test_r4_page_and_signed_update_feed_link_both_windows_installers_as_zip(self):
+        receipt, _ = self.run_batch(tag="clean-v4.0.35-r4")
+        self.assertEqual(receipt["status"], "published")
+        stable = self.publisher.public / "stable"
+        page = (stable / "index.html").read_text()
+        platforms = json.loads((stable / "latest.json").read_text())["platforms"]
+        for platform, suffix in (("windows-x86_64", ""), ("windows-aarch64", "-arm64")):
+            name = f"CC-Switch-v4.0.35-Windows{suffix}.msi"
+            self.assertTrue(platforms[platform]["url"].endswith("/" + name + ".zip"))
+            self.assertIn(f'href="{platforms[platform]["url"]}"', page)
+            self.assertNotIn(f'{name}"', page)
 
     def test_same_tag_different_signed_content_never_overwrites_public_files(self):
         first, files = self.run_batch()

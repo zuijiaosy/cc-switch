@@ -65,13 +65,13 @@ class Boundaries(unittest.TestCase):
         settings = settings or self.settings
         version, revision, _ = sync.parse_tag(settings.tag)
         files = {name: (name.encode() + b"\n" + b"A" * 2048)
-                 for name in sync.expected_assets(version) - {sync.SUMS, sync.SUMS_SIG, sync.PROVENANCE, "latest.json"}}
+                 for name in sync.expected_assets(version, revision) - {sync.SUMS, sync.SUMS_SIG, sync.PROVENANCE, "latest.json"}}
         for name in files:
             if name.endswith(".sig"):
                 files[name] = SIGNATURE.encode() + b"\n"
         manifest = {"version": version, "notes": "Fixture", "pub_date": "2026-11-20T00:00:00Z", "platforms": {
             platform: {"url": f"https://github.com/{settings.repository}/releases/download/{settings.tag}/{name}", "signature": SIGNATURE}
-            for platform, name in sync.expected_updates(version).items()}}
+            for platform, name in sync.expected_updates(version, revision).items()}}
         files["latest.json"] = encoded(manifest)
         provenance = {"schema": 1, "repository": settings.repository, "release_tag": settings.tag,
                       "version": version, "revision": revision, "signed_updates": True, "updater_public_key": PUBLIC_KEY,
@@ -255,7 +255,7 @@ class Boundaries(unittest.TestCase):
                 sync.validate_provenance(dict(provenance, **change), self.settings, checksums)
         manifest["platforms"]["darwin-aarch64"]["url"] = "https://github.com/farion1231/cc-switch/releases/download/v4.0.35/official.tar.gz"
         with self.assertRaisesRegex(sync.SyncError, "Updater URL"):
-            sync.validate_manifest(manifest, self.settings, {name: SIGNATURE for name in sync.expected_updates("4.0.35").values()})
+            sync.validate_manifest(manifest, self.settings, {name: SIGNATURE for name in sync.expected_updates("4.0.35", 2).values()})
 
     def test_sftp_has_strict_pins_and_publishes_ready_only_after_assets(self):
         release = self.release()
@@ -574,17 +574,17 @@ class ProtocolIntegration(unittest.TestCase):
         version, revision, _ = sync.parse_tag(tag)
         source = self.root / (tag + "-source")
         source.mkdir()
-        for name in sync.expected_assets(version) - {sync.SUMS, sync.SUMS_SIG, sync.PROVENANCE, "latest.json"}:
+        for name in sync.expected_assets(version, revision) - {sync.SUMS, sync.SUMS_SIG, sync.PROVENANCE, "latest.json"}:
             if not name.endswith(".sig"):
                 (source / name).write_bytes(name.encode() + b"\n" + b"fixture artifact bytes\n" * 100)
         signatures = {}
-        for name in sorted(set(sync.expected_updates(version).values())):
+        for name in sorted(set(sync.expected_updates(version, revision).values())):
             signature = self.sign(source / name)
             (source / (name + ".sig")).write_bytes(signature)
             signatures[name] = signature.decode().strip()
         manifest = {"version": version, "notes": "Local protocol fixture", "pub_date": "2026-11-20T00:00:00Z", "platforms": {
             platform: {"url": f"https://github.com/{settings.repository}/releases/download/{tag}/{name}", "signature": signatures[name]}
-            for platform, name in sync.expected_updates(version).items()}}
+            for platform, name in sync.expected_updates(version, revision).items()}}
         (source / "latest.json").write_bytes(encoded(manifest))
         provenance = {"schema": 1, "repository": settings.repository, "release_tag": tag, "version": version,
                       "revision": revision, "signed_updates": True, "updater_public_key": settings.public_key,
@@ -676,7 +676,7 @@ class ProtocolIntegration(unittest.TestCase):
         release = self.make_release("clean-v4.0.35-r2")
         self.assertEqual(self.publish(release)["status"], "published")
         self.assertEqual(self.publish(release)["status"], "already_published")
-        newer = self.make_release("clean-v4.0.36-r2")
+        newer = self.make_release("clean-v4.0.36-r4")
         self.assertEqual(self.publish(newer)["status"], "published")
         superseded = self.publish(release)
         self.assertEqual(superseded["status"], "superseded")

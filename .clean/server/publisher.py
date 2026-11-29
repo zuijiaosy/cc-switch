@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _protocol import (CHUNK, PROVENANCE, SUMS, SUMS_SIG, PublishError,
                        expected_assets, expected_updates, json_bytes, key_material,
                        parse_checksums, public_key_text, require, sha256,
-                       verify_minisign)
+                       verify_minisign, windows_installer_extension)
 
 TAG_TEXT = r"clean-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-r([1-9]\d*)"
 TAG = re.compile(TAG_TEXT + r"\Z")
@@ -263,7 +263,7 @@ class Publisher:
         require(provenance.get("asset_sha256") == {name: digest for name, digest in checksums.items() if name != PROVENANCE},
                 "Provenance hashes disagree with signed checksum list")
         manifest = json_bytes(read_regular(snapshot, "latest.json", JSON_LIMIT), "latest.json")
-        updates = expected_updates(version)
+        updates = expected_updates(version, revision)
         require(manifest.get("version") == version and isinstance(manifest.get("platforms"), dict)
                 and set(manifest["platforms"]) == set(updates), "Updater manifest version or complete platform set is invalid")
         signatures = {}
@@ -297,8 +297,8 @@ class Publisher:
         channel.mkdir(mode=0o755)
         os.chmod(channel, 0o755)
         derived = json.loads(json.dumps(manifest))
-        version, _, _ = parse_tag(tag)
-        for platform, name in expected_updates(version).items():
+        version, revision, _ = parse_tag(tag)
+        for platform, name in expected_updates(version, revision).items():
             derived["platforms"][platform]["url"] = f"{self.base}/releases/{tag}/{name}"
         write_file(channel / "latest.json", encoded(derived))
         write_file(channel / "index.html", self.download_page(tag, checksums))
@@ -311,10 +311,12 @@ class Publisher:
             require(name in checksums or name in (SUMS, SUMS_SIG), f"Download page refers to an unsigned asset: {name}")
             style = ' class="button primary"' if primary else ' class="button"'
             return f'<a{style} href="{html.escape(self.base)}/releases/{tag}/{name}">{html.escape(label)}</a>'
+        windows_ext = windows_installer_extension(revision)
+        windows_label = "下载 ZIP 安装包（解压后运行 MSI）" if windows_ext.endswith(".zip") else "下载 MSI 安装包"
         groups = [
             ("macOS", "Apple Silicon 与 Intel 通用", [("macOS.dmg", "下载 DMG 安装包"), ("macOS.zip", "下载 ZIP 应用包")]),
-            ("Windows x64", "Intel / AMD 64 位电脑", [("Windows.msi", "下载 MSI 安装包"), ("Windows-Portable.zip", "下载便携 ZIP")]),
-            ("Windows ARM64", "Windows on ARM 电脑", [("Windows-arm64.msi", "下载 ARM64 MSI"), ("Windows-arm64-Portable.zip", "下载 ARM64 便携 ZIP")]),
+            ("Windows x64", "Intel / AMD 64 位电脑", [(f"Windows{windows_ext}", windows_label), ("Windows-Portable.zip", "下载便携 ZIP")]),
+            ("Windows ARM64", "Windows on ARM 电脑", [(f"Windows-arm64{windows_ext}", windows_label), ("Windows-arm64-Portable.zip", "下载 ARM64 便携 ZIP")]),
             ("Linux x64", "Intel / AMD 64 位发行版", [("Linux-x86_64.AppImage", "下载 AppImage"), ("Linux-x86_64.deb", "下载 DEB"), ("Linux-x86_64.rpm", "下载 RPM")]),
             ("Linux ARM64", "ARM 64 位发行版", [("Linux-arm64.AppImage", "下载 ARM64 AppImage"), ("Linux-arm64.deb", "下载 ARM64 DEB"), ("Linux-arm64.rpm", "下载 ARM64 RPM")]),
         ]
@@ -386,7 +388,8 @@ class Publisher:
             require(read_regular(destination, SUMS_SIG, SMALL_LIMIT) == read_regular(snapshot, SUMS_SIG, SMALL_LIMIT),
                     "Same release tag has different checksum-signature bytes; immutable releases cannot be overwritten")
             expected_derived = json.loads(json.dumps(manifest))
-            for platform, name in expected_updates(parse_tag(tag)[0]).items():
+            version, revision, _ = parse_tag(tag)
+            for platform, name in expected_updates(version, revision).items():
                 expected_derived["platforms"][platform]["url"] = f"{self.base}/releases/{tag}/{name}"
             require(json_bytes(read_regular(destination / "channel", "latest.json", JSON_LIMIT), "derived latest.json") == expected_derived,
                     "Existing derived updater manifest is damaged")
@@ -442,7 +445,7 @@ class Publisher:
         try:
             ready = json_bytes(read_at(descriptor, "READY.json", SMALL_LIMIT), "READY.json")
             tag = ready.get("release_tag")
-            version, _, _ = parse_tag(tag)
+            version, revision, _ = parse_tag(tag)
             require(batch.startswith(tag + "-"), "Batch name does not match release tag")
             require(type(ready.get("schema")) is int and ready["schema"] == 1 and ready.get("repository") == self.repository,
                     "READY repository/schema is invalid")
@@ -450,9 +453,10 @@ class Publisher:
             require(integer(ready.get("files_count"), 1) and ready["files_count"] <= MAX_FILES
                     and integer(ready.get("total_bytes"), 1) and ready["total_bytes"] <= self.max_batch,
                     "READY file count or total bytes exceeds batch budget")
-            require(set(os.listdir(descriptor)) == expected_assets(version) | {"READY.json"},
+            platform_assets = expected_assets(version, revision)
+            require(set(os.listdir(descriptor)) == platform_assets | {"READY.json"},
                     "Batch contains missing, extra or non-platform files")
-            require(ready["files_count"] == len(expected_assets(version)), "READY file count does not match complete platform set")
+            require(ready["files_count"] == len(platform_assets), "READY file count does not match complete platform set")
             self.capacity(ready["total_bytes"])
             temporary = Path(tempfile.mkdtemp(prefix=".publish-", dir=self.work))
             sums, sums_signature = read_at(descriptor, SUMS, JSON_LIMIT), read_at(descriptor, SUMS_SIG, SMALL_LIMIT)
@@ -462,14 +466,14 @@ class Publisher:
             write_file(temporary / SUMS_SIG, sums_signature, 0o600)
             verify_minisign(temporary / SUMS, sums_signature, self.public_key)
             checksums = parse_checksums(sums)
-            require(set(checksums) == expected_assets(version) - {SUMS, SUMS_SIG}, "Signed checksum set does not cover every required platform and metadata file")
+            require(set(checksums) == platform_assets - {SUMS, SUMS_SIG}, "Signed checksum set does not cover every required platform and metadata file")
             count = len(sums) + len(sums_signature)
             for name, expected in sorted(checksums.items()):
                 size, digest = self.copy_payload(descriptor, name, temporary / name, min(self.max_batch, ready["total_bytes"]) - count)
                 require(digest == expected, f"Signed asset hash mismatch: {name}")
                 count += size
             require(count == ready["total_bytes"], "READY total bytes does not match uploaded assets")
-            require(set(os.listdir(descriptor)) == expected_assets(version) | {"READY.json"}, "Batch file set changed during snapshot")
+            require(set(os.listdir(descriptor)) == platform_assets | {"READY.json"}, "Batch file set changed during snapshot")
             manifest = self.validate_snapshot(temporary, tag, checksums)
             self.capacity(0)
             status, current = self.publish_snapshot(temporary, tag, ready["checksums_sha256"], checksums, manifest)

@@ -1713,10 +1713,10 @@ index c1bd28f..33069ed 100644
      "other": "其他",
 diff --git a/tests/components/CleanProviders.test.tsx b/tests/components/CleanProviders.test.tsx
 new file mode 100644
-index 0000000..76e41e8
+index 0000000..378223b
 --- /dev/null
 +++ b/tests/components/CleanProviders.test.tsx
-@@ -0,0 +1,276 @@
+@@ -0,0 +1,281 @@
 +import { render, renderHook, screen } from "@testing-library/react";
 +import userEvent from "@testing-library/user-event";
 +import { describe, expect, it, vi } from "vitest";
@@ -1737,6 +1737,7 @@ index 0000000..76e41e8
 +import { copilotProviderPresets } from "@/config/copilotProviderPresets";
 +import { workbuddyProviderPresets } from "@/config/workbuddyProviderPresets";
 +import { codebuddyProviderPresets } from "@/config/codebuddyProviderPresets";
++import { zcodeProviderPresets } from "@/config/zcodeProviderPresets";
 +import { universalProviderPresets } from "@/config/universalProviderPresets";
 +import {
 +  ProviderPresetSelector,
@@ -1763,6 +1764,7 @@ index 0000000..76e41e8
 +  ["copilot", copilotProviderPresets],
 +  ["workbuddy", workbuddyProviderPresets],
 +  ["codebuddy", codebuddyProviderPresets],
++  ["zcode", zcodeProviderPresets],
 +];
 +
 +const expectedServices: Record<string, string[]> = {
@@ -1804,6 +1806,9 @@ index 0000000..76e41e8
 +          .map((button) => button.getAttribute("aria-label")),
 +      ).toEqual(expected);
 +      expect(screen.queryByRole("link")).not.toBeInTheDocument();
++      if (app === "zcode") {
++        expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
++      }
 +      for (const service of expectedServices[app] ?? []) {
 +        await user.click(screen.getByRole("button", { name: service }));
 +        expect(choose).toHaveBeenLastCalledWith(

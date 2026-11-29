@@ -72,7 +72,7 @@ node .clean/scripts/setup-updates.mjs
 
 ## 独立签名与更新连续性
 
-`config.json` 当前设置为 `release_revision: 3`、`require_signed_updates: true`。此版本必须具备自己的有效公私钥和公开可下载的更新附件；缺少任一条件会停止构建或发布，**不会降级为无签名发行**。
+`config.json` 当前设置为 `release_revision: 4`、`require_signed_updates: true`。此版本必须具备自己的有效公私钥和公开可下载的更新附件；缺少任一条件会停止构建或发布，**不会降级为无签名发行**。
 
 未配置自有下载域名时，更新源为：
 
@@ -143,7 +143,7 @@ GitHub 会在公开仓库连续 60 天没有仓库活动时自动停用定时工
 xattr -dr com.apple.quarantine "/Applications/CC Switch.app"
 ```
 
-Windows / Linux 选择与系统及 CPU 架构对应的安装包即可；`.sig`、`latest.json` 和 macOS `.tar.gz` 是更新用附件，手动安装不需要下载。
+Windows x64 和 ARM64 从 r4 起下载 `.msi.zip`，解压后运行 MSI。Tauri 对整个 ZIP 签名，客户端自动更新和手动下载共用该文件。GitHub Releases 另提供 `-Portable.zip` 便携版。Linux 选择与发行版及 CPU 架构对应的安装包即可。
 
 ## 版本、源码与可追溯性
 
@@ -189,7 +189,7 @@ Windows / Linux 选择与系统及 CPU 架构对应的安装包即可；`.sig`�
 
 MinIO 侧需要：桶 `downloads`；匿名只读策略仅覆盖 `downloads/cc-switch/*` 的 `s3:GetObject`（不开放列目录）；上述专用账号。
 
-**下载站**：源码在 [`.clean/site/`](site/)，纯静态页面，部署在 Cloudflare Pages 项目 `ccswitch`，绑定域名 `ccswitch.codexzh.com`。页面在浏览器中读取上面的 `latest.json`，按访客系统推荐安装包，只列出各平台的安装版（Windows MSI、macOS DMG、Linux DEB/RPM）及其 SHA-256；便携版 ZIP、macOS ZIP 和 AppImage 不在页面展示，因为网站导入配置依赖安装时注册的 `ccswitch://` 链接（文件仍随 Release 镜像，可从 GitHub 获取）。读取失败时引导到 GitHub Releases。发版不需要重新部署页面，只有修改页面本身时才需要重新发布：
+**下载站**：源码在 [`.clean/site/`](site/)，纯静态页面，部署在 Cloudflare Pages 项目 `ccswitch`，绑定域名 `ccswitch.codexzh.com`。页面读取上述 `latest.json`，按访客系统推荐安装版并展示对应文件的 SHA-256。Windows 下载含 MSI 的 ZIP，macOS 下载 DMG，Linux 下载 DEB/RPM。网站导入配置依赖安装时注册的 `ccswitch://` 链接。便携版 ZIP、macOS ZIP 和 AppImage 仍可从 GitHub 获取。首次切换 Windows 格式时，先确认镜像清单中两个架构的安装包均为 `.msi.zip`，再部署页面。此后仅修改页面本身时需要重新部署：
 
 ```bash
 npx wrangler@4 pages deploy .clean/site --project-name ccswitch --branch main

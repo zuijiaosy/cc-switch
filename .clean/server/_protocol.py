@@ -82,18 +82,24 @@ def json_bytes(raw: bytes, label: str) -> dict:
     return value
 
 
-def expected_updates(version: str) -> dict[str, str]:
+def windows_installer_extension(revision: int) -> str:
+    # Published r1–r3 assets are immutable and can still be mirrored.
+    return ".msi.zip" if revision >= 4 else ".msi"
+
+
+def expected_updates(version: str, revision: int) -> dict[str, str]:
     prefix = f"CC-Switch-v{version}"
+    ext = windows_installer_extension(revision)
     files = {"darwin-aarch64": f"{prefix}-macOS.tar.gz", "darwin-x86_64": f"{prefix}-macOS.tar.gz",
-             "windows-x86_64": f"{prefix}-Windows.msi", "windows-aarch64": f"{prefix}-Windows-arm64.msi"}
+             "windows-x86_64": f"{prefix}-Windows{ext}", "windows-aarch64": f"{prefix}-Windows-arm64{ext}"}
     for arch, filename_arch in (("x86_64", "x86_64"), ("aarch64", "arm64")):
         for extension, suffix in (("AppImage", ""), ("deb", "-deb"), ("rpm", "-rpm")):
             files[f"linux-{arch}{suffix}"] = f"{prefix}-Linux-{filename_arch}.{extension}"
     return files
 
 
-def expected_assets(version: str) -> set[str]:
-    updates = set(expected_updates(version).values())
+def expected_assets(version: str, revision: int) -> set[str]:
+    updates = set(expected_updates(version, revision).values())
     prefix = f"CC-Switch-v{version}"
     return updates | {name + ".sig" for name in updates} | {
         f"{prefix}-Clean-Source.tar.gz", f"{prefix}-macOS.dmg", f"{prefix}-macOS.zip",

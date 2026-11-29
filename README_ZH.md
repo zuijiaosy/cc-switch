@@ -274,7 +274,7 @@ CC Switch macOS 版本已通过 Apple 代码签名和公证，可直接下载安
 
 ### Windows 用户
 
-从 [Releases](../../releases) 页面下载最新版本的 `CC-Switch-v{版本号}-Windows.msi` 安装包或 `CC-Switch-v{版本号}-Windows-Portable.zip` 绿色版。
+在[下载页](https://ccswitch.codexzh.com/#downloads)选择 Windows x64 或 ARM64 安装版 ZIP，解压后双击 MSI 安装。绿色版可在 [Releases](../../releases) 下载，文件名以 `-Portable.zip` 结尾。
 
 ### macOS 用户
 

@@ -292,8 +292,8 @@ footer a:hover { color: var(--accent-text); }
           <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.5 4.4v7.1H3zm0 13 7.5 1.1v-7H3zm8.3 1.2L21 21v-8.4h-9.7zm0-15.4v7.2H21V3z"/></svg>Windows</h3>
           <ol>
             <li>普通电脑选 x64，骁龙等 ARM 设备选 ARM64。</li>
-            <li>双击 MSI，按提示完成安装。</li>
-            <li>如出现 SmartScreen 提示，点“更多信息 → 仍要运行”。</li>
+            <li>下载安装版 ZIP，右键选择“全部解压”。</li>
+            <li>双击解压后的 MSI，按提示完成安装。</li>
           </ol>
         </div>
         <div class="card">
@@ -334,7 +334,7 @@ footer a:hover { color: var(--accent-text); }
   var RELEASES = "https://github.com/zuijiaosy/cc-switch/releases/latest";
   var OS_LABEL = { windows: "Windows", macos: "macOS", linux: "Linux" };
   var ARCH_LABEL = { x64: "X64", arm64: "ARM64", universal: "Apple 芯片 / Intel" };
-  var KIND_LABEL = { msi: "MSI 安装包", dmg: "DMG 安装包", deb: "DEB 安装包", rpm: "RPM 安装包" };
+  var KIND_LABEL = { msi: "ZIP 安装包（内含 MSI）", dmg: "DMG 安装包", deb: "DEB 安装包", rpm: "RPM 安装包" };
   var KIND_HINT = { msi: "", dmg: "", deb: "Debian / Ubuntu", rpm: "Fedora / RHEL" };
   // 只提供安装版：安装后才会注册网站导入配置用的 ccswitch:// 链接，便携版不具备。
   var INSTALLERS = ["msi", "dmg", "deb", "rpm"];
@@ -398,8 +398,10 @@ footer a:hover { color: var(--accent-text); }
 
   function render(manifest, client) {
     var all = (manifest.files || []).filter(function (f) { return /^https:\/\//.test(f.url); });
-    var files = all.filter(function (f) { return INSTALLERS.indexOf(f.kind) >= 0; })
-      .sort(function (a, b) { return rank(a) - rank(b); });
+    var files = all.filter(function (f) {
+      if (f.os === "windows") return f.kind === "msi" && f.url.endsWith(".msi.zip");
+      return INSTALLERS.indexOf(f.kind) >= 0;
+    }).sort(function (a, b) { return rank(a) - rank(b); });
     if (!files.length) throw new Error("empty manifest");
     var label = "v" + manifest.version + " · r" + manifest.revision;
     $("version").textContent = label + (manifest.published_at ? " · " + date(manifest.published_at) + " 发布" : "");

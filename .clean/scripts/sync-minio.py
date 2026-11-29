@@ -60,23 +60,6 @@ MUTABLE = "no-cache, max-age=0, must-revalidate"
 BUCKET = re.compile(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]\Z")
 PREFIX = re.compile(r"[a-z0-9][a-z0-9-]{0,62}\Z")
 
-# (filename suffix after "CC-Switch-vX.Y.Z-", os, arch, kind)
-KINDS = (
-    ("Windows.msi", "windows", "x64", "msi"),
-    ("Windows-Portable.zip", "windows", "x64", "portable"),
-    ("Windows-arm64.msi", "windows", "arm64", "msi"),
-    ("Windows-arm64-Portable.zip", "windows", "arm64", "portable"),
-    ("macOS.dmg", "macos", "universal", "dmg"),
-    ("macOS.zip", "macos", "universal", "zip"),
-    ("Linux-x86_64.AppImage", "linux", "x64", "appimage"),
-    ("Linux-x86_64.deb", "linux", "x64", "deb"),
-    ("Linux-x86_64.rpm", "linux", "x64", "rpm"),
-    ("Linux-arm64.AppImage", "linux", "arm64", "appimage"),
-    ("Linux-arm64.deb", "linux", "arm64", "deb"),
-    ("Linux-arm64.rpm", "linux", "arm64", "rpm"),
-    ("Clean-Source.tar.gz", "source", "any", "source"),
-)
-REQUIRED_KINDS = {(os_, arch, kind) for _, os_, arch, kind in KINDS}
 CONTENT_TYPES = {
     ".msi": "application/x-msi",
     ".zip": "application/zip",
@@ -102,22 +85,31 @@ def content_type(name: str) -> str:
     return "application/octet-stream"
 
 
-def classify(name: str, upstream_tag: str) -> dict | None:
-    prefix = f"CC-Switch-{upstream_tag}-"
-    if not name.startswith(prefix):
-        return None
-    rest = name[len(prefix):]
-    for suffix, os_, arch, kind in KINDS:
-        if rest == suffix:
-            return {"os": os_, "arch": arch, "kind": kind}
-    return None
+def installer_files(tag: str) -> dict[str, dict]:
+    version, revision, _ = parse_tag(tag)
+    prefix = f"CC-Switch-v{version}-"
+    updates = _shared.expected_updates(version, revision)
+    # Keep the "msi" installer kind stable for already-deployed download pages.
+    packages = [
+        (updates["windows-x86_64"], "windows", "x64", "msi"),
+        (updates["windows-aarch64"], "windows", "arm64", "msi"),
+        (prefix + "Windows-Portable.zip", "windows", "x64", "portable"),
+        (prefix + "Windows-arm64-Portable.zip", "windows", "arm64", "portable"),
+        (prefix + "macOS.dmg", "macos", "universal", "dmg"),
+        (prefix + "macOS.zip", "macos", "universal", "zip"),
+        (prefix + "Clean-Source.tar.gz", "source", "any", "source"),
+    ]
+    for arch, filename_arch in (("x64", "x86_64"), ("arm64", "arm64")):
+        for extension in ("AppImage", "deb", "rpm"):
+            packages.append((f"{prefix}Linux-{filename_arch}.{extension}", "linux", arch, extension.lower()))
+    return {name: {"os": system, "arch": arch, "kind": kind} for name, system, arch, kind in packages}
 
 
-def mirrored_names(names: set[str], upstream_tag: str) -> list[str]:
+def mirrored_names(names: set[str], installers: dict) -> list[str]:
     """Installers plus the verification files; updater-only assets are skipped."""
-    selected = {name for name in names if classify(name, upstream_tag)}
-    missing = REQUIRED_KINDS - {tuple(classify(name, upstream_tag).values()) for name in selected}
+    missing = installers.keys() - names
     require(not missing, f"Release is missing platform installers: {sorted(missing)}")
+    selected = set(installers)
     for name in (SUMS, PROVENANCE):
         require(name in names, f"Release is missing {name}")
         selected.add(name)
@@ -324,12 +316,12 @@ def build_manifest(release: dict, settings: Settings, names: list[str], sizes: d
                    digests: dict[str, str], provenance: dict) -> dict:
     tag = release["tag_name"]
     version, revision, _ = parse_tag(tag)
-    upstream_tag = f"v{version}"
+    installers = installer_files(tag)
     require(provenance.get("release_tag") == tag and provenance.get("repository") == settings.repository,
             "Build provenance does not describe this release")
     files = []
     for name in names:
-        kind = classify(name, upstream_tag)
+        kind = installers.get(name)
         if not kind:
             continue
         files.append({**kind, "name": name, "size": sizes[name], "sha256": digests[name],
@@ -430,7 +422,7 @@ def synchronize(settings: Settings, s3: S3, tag: str | None) -> None:
     tag = release["tag_name"]
     sizes = {asset["name"]: asset["size"] for asset in release["assets"]}
     version = parse_tag(tag)[0]
-    names = mirrored_names(set(sizes), f"v{version}")
+    names = mirrored_names(set(sizes), installer_files(tag))
     with tempfile.TemporaryDirectory(prefix="cc-switch-minio-") as temporary:
         directory = Path(temporary)
         current = current_manifest(s3, settings, directory)

@@ -272,7 +272,7 @@ For detailed guides on every feature, check out the **[User Manual](docs/user-ma
 
 ### Windows Users
 
-Download the latest `CC-Switch-v{version}-Windows.msi` installer or `CC-Switch-v{version}-Windows-Portable.zip` portable version from the [Releases](../../releases) page.
+Choose the Windows x64 or ARM64 installer ZIP on the [download page](https://ccswitch.codexzh.com/#downloads). Extract the ZIP and double-click the MSI to install. The portable edition is available on the [Releases](../../releases) page as `-Portable.zip`.
 
 ### macOS Users
 

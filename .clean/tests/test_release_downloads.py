@@ -13,6 +13,7 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+import zipfile
 
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
@@ -44,7 +45,7 @@ class DownloadReleaseGates(unittest.TestCase):
         self.state = self.root / "state"
         self.state.mkdir()
         self.start(patch.object(release, "STATE", self.state))
-        self.settings = {"upstream_repository": "farion1231/cc-switch", "release_revision": 3, "require_signed_updates": True}
+        self.settings = {"upstream_repository": "farion1231/cc-switch", "release_revision": 4, "require_signed_updates": True}
         self.start(patch.object(release, "config", return_value=self.settings))
         self.start(patch.dict(os.environ, {
             "GITHUB_REPOSITORY": "example/cc-switch", "GITHUB_SHA": "a" * 40,
@@ -69,7 +70,7 @@ class DownloadReleaseGates(unittest.TestCase):
         endpoints = [base + "/stable/latest.json", self.GITHUB] if base else [self.GITHUB]
         return {
             "schema": 1, "repository": "example/cc-switch", "version": "4.0.36",
-            "upstream_tag": "v4.0.36", "release_tag": "clean-v4.0.36-r3", "revision": 3,
+            "upstream_tag": "v4.0.36", "release_tag": "clean-v4.0.36-r4", "revision": 4,
             "upstream_sha": "b" * 40, "automation_sha": "a" * 40,
             "upstream_release_url": "https://github.com/farion1231/cc-switch/releases/tag/v4.0.36",
             "signed_updates": True, "updater_public_key": public_key(),
@@ -167,7 +168,7 @@ class DownloadReleaseGates(unittest.TestCase):
         fetch.assert_called_once_with(self.BASE + "/channel.json", same_origin=True)
         self.assertFalse((self.state / "release.json").exists())
         outputs = dict(line.split("=", 1) for line in (self.root / "outputs").read_text().splitlines())
-        self.assertEqual(outputs, {"build": "false", "state": "up_to_date", "release_tag": "clean-v4.0.36-r3",
+        self.assertEqual(outputs, {"build": "false", "state": "up_to_date", "release_tag": "clean-v4.0.36-r4",
                                    "signed_updates": "true", "download_enabled": "true"})
 
     def source(self):
@@ -183,9 +184,15 @@ class DownloadReleaseGates(unittest.TestCase):
 
     def test_native_configuration_and_verifier_accept_only_expected_endpoints_and_key(self):
         source, data = self.source(), self.data(self.BASE)
+        windows_path = source / "src-tauri/tauri.windows.conf.json"
+        release.write_json(windows_path, {"bundle": {"windows": {"digestAlgorithm": "sha256"}}})
         with patch.object(release, "read_state", return_value=data):
             release.configure(source)
         conf = json.loads((source / "src-tauri/tauri.conf.json").read_text())
+        self.assertIs(conf["bundle"]["createUpdaterArtifacts"], True)
+        self.assertEqual(json.loads(windows_path.read_text())["bundle"], {
+            "createUpdaterArtifacts": "v1Compatible", "windows": {"digestAlgorithm": "sha256"},
+        })
         self.assertEqual(conf["plugins"]["updater"]["endpoints"], data["updater_endpoints"])
         verify.verify_update_configuration(conf, data, "example/cc-switch")
         conf["plugins"]["updater"]["endpoints"].append("https://dl.ccswitch.io/latest.json")
@@ -269,7 +276,7 @@ class DownloadReleaseGates(unittest.TestCase):
                 manual = [f"CC-Switch-{version}-macOS.zip", f"CC-Switch-{version}-macOS.dmg"]
             elif platform.startswith("windows"):
                 suffix = "-arm64" if platform.endswith("arm64") else ""
-                signed = [f"CC-Switch-{version}-Windows{suffix}.msi"]
+                signed = [f"CC-Switch-{version}-Windows{suffix}.msi.zip"]
                 manual = [f"CC-Switch-{version}-Windows{suffix}-Portable.zip"]
             else:
                 arch = "arm64" if platform.endswith("arm64") else "x86_64"
@@ -281,6 +288,48 @@ class DownloadReleaseGates(unittest.TestCase):
             release.write_json(assets / f"build-{platform}.json", {"platform": platform,
                 "source_archive_sha256": data["source_archive_sha256"], "assets": names, "macos_notarized": False})
         return assets, data
+
+    def test_windows_collector_publishes_the_original_signed_zip_for_each_architecture(self):
+        data = dict(self.data(), source_archive_sha256="a" * 64)
+        source = self.root / "source"
+        for arch, target, platform, suffix in (("x64", "release", "windows-x86_64", ""),
+                                               ("arm64", "aarch64-pc-windows-msvc/release", "windows-aarch64", "-arm64")):
+            with self.subTest(arch=arch):
+                base = source / "src-tauri/target" / target
+                bundle = base / "bundle/msi"
+                bundle.mkdir(parents=True)
+                msi = bundle / f"CC Switch_{arch}.msi"
+                msi.write_bytes(b"MSI " + arch.encode())
+                (base / "cc-switch.exe").write_bytes(b"portable")
+                archive = msi.with_suffix(".msi.zip")
+                with zipfile.ZipFile(archive, "w") as stream:
+                    stream.write(msi, msi.name)
+                msi.with_suffix(".msi.sig").write_text("raw MSI signature")
+                assets = self.root / arch
+                with patch.object(release, "read_state", return_value=data):
+                    with self.assertRaisesRegex(SystemExit, "Missing updater signature"):
+                        release.collect(source, f"windows-{arch}", assets)
+                    archive.with_suffix(".zip.sig").write_text("ZIP signature")
+                    release.collect(source, f"windows-{arch}", assets)
+                name = f"CC-Switch-v4.0.36-Windows{suffix}.msi.zip"
+                portable = f"CC-Switch-v4.0.36-Windows{suffix}-Portable.zip"
+                self.assertEqual(release.updater_files(data)[platform], name)
+                self.assertEqual((assets / name).read_bytes(), archive.read_bytes())
+                self.assertEqual((assets / (name + ".sig")).read_text(), "ZIP signature")
+                recorded = json.loads((assets / f"build-windows-{arch}.json").read_text())
+                self.assertEqual(set(recorded["assets"]), {name, name + ".sig", portable})
+                with zipfile.ZipFile(assets / portable) as stream:
+                    self.assertEqual(set(stream.namelist()), {"cc-switch.exe", "portable.ini"})
+                with patch.object(release, "read_state", return_value=dict(data, signed_updates=False)):
+                    manual = self.root / (arch + "-unsigned")
+                    release.collect(source, f"windows-{arch}", manual)
+                with zipfile.ZipFile(manual / name) as stream:
+                    self.assertEqual(stream.namelist(), [msi.name])
+                    self.assertEqual(stream.read(msi.name), msi.read_bytes())
+                msi.write_bytes(b"different MSI from the same build directory")
+                with patch.object(release, "read_state", return_value=data):
+                    with self.assertRaisesRegex(SystemExit, "differs from the built installer"):
+                        release.collect(source, f"windows-{arch}", assets)
 
     def test_published_signature_and_checksum_set_are_complete_without_self_reference(self):
         assets, data = self.signed_assets()
@@ -306,7 +355,7 @@ class DownloadReleaseGates(unittest.TestCase):
         for name, digest in sums.items():
             self.assertEqual(release.sha256(assets / name), digest)
         manifest = json.loads((assets / "latest.json").read_text())
-        self.assertTrue(all(entry["url"].startswith("https://github.com/example/cc-switch/releases/download/clean-v4.0.36-r3/") for entry in manifest["platforms"].values()))
+        self.assertTrue(all(entry["url"].startswith("https://github.com/example/cc-switch/releases/download/clean-v4.0.36-r4/") for entry in manifest["platforms"].values()))
         self.assertIn("SHA256SUMS.txt.sig", uploaded)
 
     def test_checksum_signing_failure_blocks_every_github_write(self):

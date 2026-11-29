@@ -18,7 +18,12 @@ sys.modules[SPEC.name] = mirror
 SPEC.loader.exec_module(mirror)
 
 TAG = "clean-v4.0.35-r1"
-INSTALLERS = [f"CC-Switch-v4.0.35-{suffix}" for suffix, *_ in mirror.KINDS]
+INSTALLERS = (
+    "Windows.msi", "Windows-arm64.msi", "Windows-Portable.zip", "Windows-arm64-Portable.zip",
+    "macOS.dmg", "macOS.zip", "Clean-Source.tar.gz",
+    "Linux-x86_64.AppImage", "Linux-x86_64.deb", "Linux-x86_64.rpm",
+    "Linux-arm64.AppImage", "Linux-arm64.deb", "Linux-arm64.rpm",
+)
 UPDATER_ONLY = ["latest.json", "CC-Switch-v4.0.35-macOS.tar.gz", "CC-Switch-v4.0.35-Windows.msi.sig"]
 ENV = {
     "GITHUB_REPOSITORY": "zuijiaosy/cc-switch",
@@ -66,8 +71,9 @@ def source_archive(license_text=MIT_TEXT):
 
 
 def release_files(tag=TAG, signed=False, license_text=MIT_TEXT):
-    version = mirror.parse_tag(tag)[0]
-    files = {name.replace("v4.0.35", f"v{version}"): f"{name} payload\n".encode() for name in INSTALLERS}
+    version, revision, _ = mirror.parse_tag(tag)
+    suffixes = [name + ".zip" if name.endswith(".msi") and revision >= 4 else name for name in INSTALLERS]
+    files = {f"CC-Switch-v{version}-{name}": f"{name} payload\n".encode() for name in suffixes}
     files[f"CC-Switch-v{version}-Clean-Source.tar.gz"] = source_archive(license_text)
     files.update({name.replace("v4.0.35", f"v{version}"): b"updater\n" for name in UPDATER_ONLY})
     files[mirror.PROVENANCE] = json.dumps({"release_tag": tag, "repository": ENV["GITHUB_REPOSITORY"],
@@ -141,12 +147,12 @@ class SyncMinioTests(unittest.TestCase):
         self.assertEqual(custom.public_url("latest.json"), "https://dl.example.com/files/cc-switch/latest.json")
 
     def test_selection_skips_updater_assets_and_requires_every_platform(self):
-        names = mirror.mirrored_names(set(release_files()), "v4.0.35")
+        names = mirror.mirrored_names(set(release_files()), mirror.installer_files(TAG))
         self.assertEqual(len(names), len(INSTALLERS) + 2)
         self.assertFalse(set(UPDATER_ONLY) & set(names))
         incomplete = set(release_files()) - {"CC-Switch-v4.0.35-Linux-arm64.rpm"}
         with self.assertRaises(mirror.SyncError):
-            mirror.mirrored_names(incomplete, "v4.0.35")
+            mirror.mirrored_names(incomplete, mirror.installer_files(TAG))
 
     def test_first_mirror_uploads_verifies_and_publishes_manifest(self):
         s3, files = FakeS3(), release_files()
@@ -155,7 +161,7 @@ class SyncMinioTests(unittest.TestCase):
         manifest = json.loads(s3.objects["cc-switch/latest.json"])
         self.assertEqual(manifest["release_tag"], TAG)
         self.assertFalse(manifest["signed"])
-        self.assertEqual({(f["os"], f["arch"], f["kind"]) for f in manifest["files"]}, mirror.REQUIRED_KINDS)
+        self.assertEqual({f["name"] for f in manifest["files"]}, {f"CC-Switch-v4.0.35-{name}" for name in INSTALLERS})
         dmg = next(f for f in manifest["files"] if f["kind"] == "dmg")
         self.assertEqual(dmg["url"], f"https://oss.example.com/downloads/cc-switch/releases/{TAG}/CC-Switch-v4.0.35-macOS.dmg")
         self.assertEqual(dmg["sha256"], hashlib.sha256(files["CC-Switch-v4.0.35-macOS.dmg"]).hexdigest())
@@ -163,6 +169,24 @@ class SyncMinioTests(unittest.TestCase):
         self.assertEqual(caches["cc-switch/latest.json"], mirror.MUTABLE)
         self.assertEqual(caches[f"cc-switch/releases/{TAG}/CC-Switch-v4.0.35-macOS.dmg"], mirror.IMMUTABLE)
         self.assertNotIn(f"cc-switch/releases/{TAG}/latest.json", s3.objects)
+
+    def test_r4_windows_downloads_require_both_zips_and_index_the_zip_hash(self):
+        tag = "clean-v4.0.35-r4"
+        s3, files = FakeS3(), release_files(tag)
+        self.run_sync(s3, files, tag)
+        manifest = json.loads(s3.objects["cc-switch/latest.json"])
+        windows = {f["arch"]: f for f in manifest["files"] if f["kind"] == "msi"}
+        for arch, suffix in (("x64", ""), ("arm64", "-arm64")):
+            name = f"CC-Switch-v4.0.35-Windows{suffix}.msi.zip"
+            file = windows[arch]
+            self.assertEqual(file["url"], f"{self.settings.root}/releases/{tag}/{name}")
+            self.assertEqual(file["sha256"], hashlib.sha256(files[name]).hexdigest())
+            self.assertEqual(file["size"], len(files[name]))
+            self.assertEqual(mirror.content_type(name), "application/zip")
+            raw_only = dict(files)
+            raw_only[name.removesuffix(".zip")] = raw_only.pop(name)
+            with self.assertRaisesRegex(mirror.SyncError, "missing platform installers"):
+                self.run_sync(FakeS3(), raw_only, tag)
 
     def test_upstream_license_is_published_with_each_release(self):
         s3 = FakeS3()

@@ -18,6 +18,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import time
 import urllib.error
@@ -26,6 +27,9 @@ import urllib.request
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "server"))
+from _protocol import expected_updates
+
 STATE = Path(".clean-state")
 API = "https://api.github.com"
 PLATFORMS = ("macos", "windows-x64", "windows-arm64", "linux-x64", "linux-arm64")
@@ -477,6 +481,12 @@ def configure(source: Path) -> None:
         updater["pubkey"] = data["updater_public_key"]
     tauri["bundle"]["createUpdaterArtifacts"] = data["signed_updates"]
     write_json(path, tauri)
+    if data["signed_updates"]:
+        # Tauri builds and signs a ZIP containing the MSI for Windows only.
+        windows_path = path.with_name("tauri.windows.conf.json")
+        windows = json.loads(windows_path.read_text(encoding="utf-8")) if windows_path.exists() else {}
+        windows.setdefault("bundle", {})["createUpdaterArtifacts"] = "v1Compatible"
+        write_json(windows_path, windows)
     write_json(source / "clean-build-provenance.json", data)
 
 
@@ -557,7 +567,21 @@ def collect(source: Path, platform: str, destination: Path) -> None:
 
     if platform.startswith("windows"):
         suffix = "-arm64" if platform.endswith("arm64") else ""
-        copy(only(list(bundle.rglob("*.msi")), "MSI"), f"CC-Switch-{version}-Windows{suffix}.msi", True)
+        msi = only(list(bundle.rglob("*.msi")), "MSI")
+        installer = f"CC-Switch-{version}-Windows{suffix}.msi.zip"
+        if signed:
+            archive = only(list(bundle.rglob("*.msi.zip")), "Windows updater ZIP")
+            with zipfile.ZipFile(archive) as stream:
+                if stream.namelist() != [msi.name]:
+                    fail(f"Expected {msi.name} at the root of {archive.name}")
+                with stream.open(msi.name) as member:
+                    if hashlib.file_digest(member, "sha256").hexdigest() != sha256(msi):
+                        fail(f"MSI inside {archive.name} differs from the built installer")
+            copy(archive, installer, updater=True)
+        else:
+            with zipfile.ZipFile(destination / installer, "w", compression=zipfile.ZIP_DEFLATED) as stream:
+                stream.write(msi, msi.name)
+            assets.append(installer)
         executable = base / "cc-switch.exe"
         if not executable.is_file():
             fail(f"Missing portable executable: {executable}")
@@ -599,17 +623,7 @@ def collect(source: Path, platform: str, destination: Path) -> None:
 
 
 def updater_files(data: dict) -> dict[str, str]:
-    version = data["upstream_tag"]
-    files = {
-        "darwin-aarch64": f"CC-Switch-{version}-macOS.tar.gz",
-        "darwin-x86_64": f"CC-Switch-{version}-macOS.tar.gz",
-        "windows-x86_64": f"CC-Switch-{version}-Windows.msi",
-        "windows-aarch64": f"CC-Switch-{version}-Windows-arm64.msi",
-    }
-    for arch, filename_arch in (("x86_64", "x86_64"), ("aarch64", "arm64")):
-        for extension, suffix in (("AppImage", ""), ("deb", "-deb"), ("rpm", "-rpm")):
-            files[f"linux-{arch}{suffix}"] = f"CC-Switch-{version}-Linux-{filename_arch}.{extension}"
-    return files
+    return expected_updates(data["version"], data["revision"])
 
 
 def make_manifest(data: dict, directory: Path) -> dict:
@@ -770,6 +784,8 @@ def publish(directory: Path) -> None:
     else:
         updater_note = "独立签名自动更新已配置；更新仅来自本仓库。" if data["signed_updates"] else "当前为手动下载安装模式：未配置独立更新签名和公开更新源，应用内自动更新暂不可用，也不会退回官方广告版。"
     mac_note = "macOS 已使用自己的 Developer ID 签名并公证。" if notarized else "macOS 使用 ad-hoc 签名，未经过 Apple 公证；首次启动可能需要在系统隐私与安全设置中允许。"
+    repository, tag = data["repository"], data["release_tag"]
+    windows_url = f"https://github.com/{repository}/releases/download/{tag}/CC-Switch-{data['upstream_tag']}-Windows"
     body = f"""## CC Switch {data['upstream_tag']} · 自有供应商版 r{data['revision']}
 
 基于 [官方 {data['upstream_tag']}]({data['upstream_release_url']})，移除官方内置供应商推荐与广告，仅加入 CodexZH（`api.codexzh.com`）与 CcodeZH（`api.ccodezh.com`）两个自有供应商预设；自定义供应商、网站导入、账户认证和其他应用功能沿用上游。预设不含 API Key，选择后由使用者填写自己的 Key 并保存。
@@ -790,13 +806,12 @@ def publish(directory: Path) -> None:
 
 发布标签标记本次自动化配置提交。GitHub 默认的 “Source code” 附件是自动化仓库状态；与安装包对应的完整应用源码请使用上面单独附带的 `Clean-Source.tar.gz`。
 
-下载与你系统匹配的 macOS DMG / ZIP、Windows MSI / Portable ZIP，或 Linux AppImage / DEB / RPM。`.sig`、`latest.json` 和 macOS `.tar.gz` 是签名更新附件，手动安装不需要下载。
+Windows 安装版：[下载 x64 ZIP]({windows_url}.msi.zip) · [下载 ARM64 ZIP]({windows_url}-arm64.msi.zip)。解压后双击其中的 MSI 安装。便携版请选择 `-Portable.zip`。macOS 提供 DMG / ZIP，Linux 提供 AppImage / DEB / RPM。`.sig`、`latest.json` 和 macOS `.tar.gz` 是签名更新附件，手动安装不需要下载。
 
 这是个人维护的衍生构建，不是上游官方发行包；原项目 MIT 许可证及版权声明保留在源码中。
 """
     notes = STATE / "release-notes.md"
     notes.write_text(body, encoding="utf-8")
-    repository, tag = data["repository"], data["release_tag"]
     existing = find_release(repository, tag)
     if existing and not existing["draft"]:
         fail("Refusing to overwrite an already published release")
