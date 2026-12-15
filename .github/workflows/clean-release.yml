@@ -239,6 +239,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           BUILD_TARGET: ${{ matrix.target }}
           BUILD_BUNDLES: ${{ matrix.bundles }}
+          TAURI_CLEAN_LICENSE: '${{ github.workspace }}\source\src-tauri\LICENSE.txt'
           LINUXDEPLOY_EXCLUDED_LIBRARIES: 'libwayland-client.so*'
         run: |
           if [ "$SIGNED_UPDATES" != true ]; then

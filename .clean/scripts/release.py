@@ -486,12 +486,17 @@ def configure(source: Path) -> None:
     shutil.copyfile(source / "LICENSE", path.with_name("LICENSE.txt"))
     tauri["bundle"]["resources"] = ["LICENSE.txt"]
     write_json(path, tauri)
+    # The per-user WiX template installs LICENSE.txt in the HKCU-keyed Path
+    # component. Tauri's automatic file-keyed resource would fail ICE38.
+    windows_path = path.with_name("tauri.windows.conf.json")
+    windows = json.loads(windows_path.read_text(encoding="utf-8")) if windows_path.exists() else {}
+    bundle = windows.setdefault("bundle", {})
+    if "resources" in bundle:
+        fail("Upstream Windows resources changed; review the per-user WiX template")
+    bundle["resources"] = []
     if data["signed_updates"]:
-        # Tauri builds and signs a ZIP containing the MSI for Windows only.
-        windows_path = path.with_name("tauri.windows.conf.json")
-        windows = json.loads(windows_path.read_text(encoding="utf-8")) if windows_path.exists() else {}
-        windows.setdefault("bundle", {})["createUpdaterArtifacts"] = "v1Compatible"
-        write_json(windows_path, windows)
+        bundle["createUpdaterArtifacts"] = "v1Compatible"
+    write_json(windows_path, windows)
     write_json(source / "clean-build-provenance.json", data)
 
 

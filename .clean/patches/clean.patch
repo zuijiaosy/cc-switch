@@ -463,6 +463,18 @@ index 1531fc5..965e8a1 100644
  
      let providers_before = state
          .db
+diff --git a/src-tauri/wix/per-user-main.wxs b/src-tauri/wix/per-user-main.wxs
+index b28223b..f3e54c0 100644
+--- a/src-tauri/wix/per-user-main.wxs
++++ b/src-tauri/wix/per-user-main.wxs
+@@ -254,6 +254,7 @@
+             </Component>
+             <Component Id="Path" Guid="{{path_component_guid}}" Win64="$(var.Win64)">
+                 <File Id="Path" Source="{{main_binary_path}}" KeyPath="no" Checksum="yes"/>
++                <File Id="UpstreamLicense" Name="LICENSE.txt" Source="$(env.TAURI_CLEAN_LICENSE)" KeyPath="no"/>
+                 <RegistryValue Root="HKCU" Key="Software\ccswitch\\{{product_name}}" Name="PathComponent" Type="integer" Value="1" KeyPath="yes" />
+                 {{#each file_associations as |association| ~}}
+                 {{#each association.ext as |ext| ~}}
 diff --git a/src/components/providers/forms/ProviderForm.tsx b/src/components/providers/forms/ProviderForm.tsx
 index 9fdb767..776322d 100644
 --- a/src/components/providers/forms/ProviderForm.tsx

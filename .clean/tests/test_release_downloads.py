@@ -194,6 +194,7 @@ class DownloadReleaseGates(unittest.TestCase):
         verify.verify_license(source, conf)
         self.assertEqual(json.loads(windows_path.read_text())["bundle"], {
             "createUpdaterArtifacts": "v1Compatible", "windows": {"digestAlgorithm": "sha256"},
+            "resources": [],
         })
         self.assertEqual(conf["plugins"]["updater"]["endpoints"], data["updater_endpoints"])
         verify.verify_update_configuration(conf, data, "example/cc-switch")

@@ -168,7 +168,7 @@ Windows x64 和 ARM64 从 r4 起下载 `.msi.zip`，解压后运行 MSI。Tauri 
 
 从 r5 起，发布流程以锁定的上游源码根目录 `LICENSE` 为准，保留原版权、许可和免责声明。「设置 → 关于 → 开源许可证」直接嵌入原文，可离线展开阅读。下载站和 MinIO 仍提供独立副本。
 
-- Windows 安装版把 `LICENSE.txt` 安装到程序目录，签名更新 ZIP 根目录仍只有 MSI。便携版把 `LICENSE.txt` 放在 `cc-switch.exe` 旁。
+- Windows 安装版通过 WiX 主程序组件安装 `LICENSE.txt`，沿用该组件的 HKCU 注册表标记，避免自动资源组件触发 ICE38。工作流将 `TAURI_CLEAN_LICENSE` 设为 `src-tauri/LICENSE.txt` 的绝对路径，本地打包 MSI 时也要设置。签名更新 ZIP 根目录仍只有 MSI。便携版把 `LICENSE.txt` 放在 `cc-switch.exe` 旁。
 - macOS 的 DMG、ZIP 和自动更新包都在应用内的 `Contents/Resources/LICENSE.txt` 保留原文。
 - Linux 的 DEB、RPM 和 AppImage 都包含 `usr/lib/cc-switch/LICENSE.txt`。
 

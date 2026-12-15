@@ -222,6 +222,8 @@ class ReleaseGates(unittest.TestCase):
         self.assertFalse(conf["bundle"]["createUpdaterArtifacts"])
         self.assertEqual(conf["bundle"]["resources"], ["LICENSE.txt"])
         self.assertEqual((source / "src-tauri/LICENSE.txt").read_bytes(), notice)
+        windows = json.loads((source / "src-tauri/tauri.windows.conf.json").read_text())
+        self.assertEqual(windows["bundle"], {"resources": []})
         self.assertEqual(conf["plugins"]["deep-link"]["desktop"]["schemes"], ["ccswitch"])
         self.assertEqual(conf["identifier"], "com.ccswitch.desktop")
 
