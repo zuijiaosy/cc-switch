@@ -1,8 +1,8 @@
 diff --git a/src-tauri/src/commands/provider.rs b/src-tauri/src/commands/provider.rs
-index 605da4c..3b2a6f8 100644
+index 6f0569c..728d9d5 100644
 --- a/src-tauri/src/commands/provider.rs
 +++ b/src-tauri/src/commands/provider.rs
-@@ -286,17 +286,6 @@ fn import_default_config_internal(state: &AppState, app_type: AppType) -> Result
+@@ -302,17 +302,6 @@ fn import_default_config_internal(state: &AppState, app_type: AppType) -> Result
                  return Ok(true);
              }
          }
@@ -20,7 +20,7 @@ index 605da4c..3b2a6f8 100644
      }
  
      let imported = ProviderService::import_default_config(state, app_type.clone())?;
-@@ -395,16 +384,6 @@ fn import_claude_desktop_providers_from_claude_blocking(state: &AppState) -> Res
+@@ -411,16 +400,6 @@ fn import_claude_desktop_providers_from_claude_blocking(state: &AppState) -> Res
          imported += 1;
      }
  
@@ -38,10 +38,10 @@ index 605da4c..3b2a6f8 100644
  }
  
 diff --git a/src-tauri/src/database/dao/providers.rs b/src-tauri/src/database/dao/providers.rs
-index 4943e89..bef8428 100644
+index 1592019..87eceef 100644
 --- a/src-tauri/src/database/dao/providers.rs
 +++ b/src-tauri/src/database/dao/providers.rs
-@@ -819,64 +819,13 @@ impl Database {
+@@ -904,64 +904,13 @@ impl Database {
          Ok(max.map(|v| (v + 1) as usize).unwrap_or(0))
      }
  
@@ -110,7 +110,7 @@ index 4943e89..bef8428 100644
      }
  
      /// 按 id 兜底插入单条 official seed（仅当目标表中该 id 不存在时插入）。
-@@ -941,6 +890,41 @@ mod ensure_official_seed_tests {
+@@ -1026,6 +975,41 @@ mod ensure_official_seed_tests {
          GROKBUILD_OFFICIAL_PROVIDER_ID,
      };
  
@@ -152,7 +152,7 @@ index 4943e89..bef8428 100644
      #[test]
      fn ensure_inserts_when_missing() {
          let db = Database::memory().expect("memory db");
-@@ -964,7 +948,8 @@ mod ensure_official_seed_tests {
+@@ -1049,7 +1033,8 @@ mod ensure_official_seed_tests {
      #[test]
      fn ensure_skips_when_present_and_preserves_customization() {
          let db = Database::memory().expect("memory db");
@@ -162,7 +162,7 @@ index 4943e89..bef8428 100644
  
          let mut renamed = db
              .get_provider_by_id(CLAUDE_DESKTOP_OFFICIAL_PROVIDER_ID, &AppType::ClaudeDesktop)
-@@ -992,7 +977,8 @@ mod ensure_official_seed_tests {
+@@ -1077,7 +1062,8 @@ mod ensure_official_seed_tests {
      #[test]
      fn ensure_recreates_codex_official_seed_after_deletion() {
          let db = Database::memory().expect("memory db");
@@ -172,7 +172,7 @@ index 4943e89..bef8428 100644
          db.delete_provider(&AppType::Codex, CODEX_OFFICIAL_PROVIDER_ID)
              .expect("delete Codex official");
  
-@@ -1011,7 +997,8 @@ mod ensure_official_seed_tests {
+@@ -1096,7 +1082,8 @@ mod ensure_official_seed_tests {
      #[test]
      fn ensure_recreates_grokbuild_official_seed_after_deletion() {
          let db = Database::memory().expect("memory db");
@@ -183,7 +183,7 @@ index 4943e89..bef8428 100644
              .expect("delete Grok Build official");
  
 diff --git a/src-tauri/src/database/dao/providers_seed.rs b/src-tauri/src/database/dao/providers_seed.rs
-index b54053b..e1af7ad 100644
+index b42259b..f411a4c 100644
 --- a/src-tauri/src/database/dao/providers_seed.rs
 +++ b/src-tauri/src/database/dao/providers_seed.rs
 @@ -1,7 +1,7 @@
@@ -197,10 +197,10 @@ index b54053b..e1af7ad 100644
  //! 字段与前端预设保持一致，参见：
  //! - `src/config/claudeProviderPresets.ts`（"Claude Official"）
 diff --git a/src-tauri/src/lib.rs b/src-tauri/src/lib.rs
-index 56dea01..6657226 100644
+index e000e9a..d4117e4 100644
 --- a/src-tauri/src/lib.rs
 +++ b/src-tauri/src/lib.rs
-@@ -853,11 +853,8 @@ pub fn run() {
+@@ -880,11 +880,8 @@ pub fn run() {
                  Err(e) => log::warn!("✗ Failed to read skills migration flag: {e}"),
              }
  
@@ -215,10 +215,10 @@ index 56dea01..6657226 100644
              // 捕获首次运行快照：所有全新装用户都会看到欢迎弹窗介绍 CC Switch 的工作方式。
              // 读失败时默认不弹，宁可漏弹也不要因为故障打扰用户。
 diff --git a/src-tauri/src/services/provider/live.rs b/src-tauri/src/services/provider/live.rs
-index 8bbd1e3..b9beaac 100644
+index eeb50e2..43fa2f6 100644
 --- a/src-tauri/src/services/provider/live.rs
 +++ b/src-tauri/src/services/provider/live.rs
-@@ -1371,20 +1371,6 @@ pub fn import_default_config(state: &AppState, app_type: AppType) -> Result<bool
+@@ -1444,20 +1444,6 @@ pub fn import_default_config(state: &AppState, app_type: AppType) -> Result<bool
          crate::settings::set_current_provider(&app_type, Some(provider.id.as_str()))?;
      }
  
@@ -240,10 +240,10 @@ index 8bbd1e3..b9beaac 100644
  }
  
 diff --git a/src-tauri/src/services/provider/mod.rs b/src-tauri/src/services/provider/mod.rs
-index f19c8d0..1e0e6d5 100644
+index 460ed71..9f26ddc 100644
 --- a/src-tauri/src/services/provider/mod.rs
 +++ b/src-tauri/src/services/provider/mod.rs
-@@ -1098,8 +1098,11 @@ mod tests {
+@@ -1118,8 +1118,11 @@ mod tests {
              crate::settings::reload_settings().expect("reload settings");
              state
                  .db
@@ -257,6 +257,22 @@ index f19c8d0..1e0e6d5 100644
              let fixed_id = crate::database::CODEX_OFFICIAL_PROVIDER_ID;
              state
                  .db
+diff --git a/src-tauri/src/services/provider/official_account_cards.rs b/src-tauri/src/services/provider/official_account_cards.rs
+index 7c3824f..47c5819 100644
+--- a/src-tauri/src/services/provider/official_account_cards.rs
++++ b/src-tauri/src/services/provider/official_account_cards.rs
+@@ -623,7 +623,10 @@ mod tests {
+     #[serial]
+     fn sync_is_idempotent_preserves_edits_and_skips_already_bound_accounts() {
+         let (_home, _env, state) = test_state();
+-        state.db.init_default_official_providers().unwrap();
++        state
++            .db
++            .ensure_official_seed_by_id("claude-official", AppType::Claude)
++            .expect("explicitly add the existing account card");
+
+         let mut user_card = Provider::with_id(
+             "custom-claude-work".into(),
 diff --git a/src-tauri/tests/integration/golden/import_rows.rs b/src-tauri/tests/integration/golden/import_rows.rs
 index d826784..aee1c4a 100644
 --- a/src-tauri/tests/integration/golden/import_rows.rs
@@ -359,7 +375,7 @@ index 7aabc8c..348ea66 100644
  
  common config snippet: NULL
 diff --git a/src-tauri/tests/integration/mcp_commands.rs b/src-tauri/tests/integration/mcp_commands.rs
-index 3e14e06..7957616 100644
+index de33717..fe956c9 100644
 --- a/src-tauri/tests/integration/mcp_commands.rs
 +++ b/src-tauri/tests/integration/mcp_commands.rs
 @@ -489,7 +489,7 @@ fn import_default_config_claude_persists_provider() {
@@ -410,10 +426,10 @@ index 3e14e06..7957616 100644
      assert!(providers.get("default").is_none(), "nothing was imported");
      let current_id = state
 diff --git a/src-tauri/tests/integration/provider_commands.rs b/src-tauri/tests/integration/provider_commands.rs
-index b7b77e6..b8d6940 100644
+index 1531fc5..965e8a1 100644
 --- a/src-tauri/tests/integration/provider_commands.rs
 +++ b/src-tauri/tests/integration/provider_commands.rs
-@@ -291,7 +291,7 @@ fn codex_startup_import_fresh_install_imports_once_and_syncs_current_setting() {
+@@ -621,7 +621,7 @@ fn codex_startup_import_fresh_install_imports_once_and_syncs_current_setting() {
      assert_eq!(
          providers.len(),
          1,
@@ -422,7 +438,7 @@ index b7b77e6..b8d6940 100644
      );
      assert!(
          providers.contains_key("default"),
-@@ -326,10 +326,10 @@ fn codex_startup_import_fresh_install_imports_once_and_syncs_current_setting() {
+@@ -656,10 +656,10 @@ fn codex_startup_import_fresh_install_imports_once_and_syncs_current_setting() {
          .expect("get codex providers after seed");
      assert_eq!(
          providers_after_seed.len(),
@@ -436,7 +452,7 @@ index b7b77e6..b8d6940 100644
  
      assert!(
          !ProviderService::should_import_default_config_on_startup(&state, &AppType::Codex)
-@@ -444,8 +444,8 @@ fn codex_startup_import_skips_when_only_official_seed_exists() {
+@@ -774,8 +774,8 @@ fn codex_startup_import_skips_when_only_official_seed_exists() {
      let state = create_test_state().expect("create test state");
      state
          .db
@@ -447,42 +463,8 @@ index b7b77e6..b8d6940 100644
  
      let providers_before = state
          .db
-diff --git a/src/components/providers/forms/CopilotProviderForm.tsx b/src/components/providers/forms/CopilotProviderForm.tsx
-index 52d2929..21d1dd7 100644
---- a/src/components/providers/forms/CopilotProviderForm.tsx
-+++ b/src/components/providers/forms/CopilotProviderForm.tsx
-@@ -294,11 +294,9 @@ export function CopilotProviderForm({
-   const { t } = useTranslation();
-   const isEdit = Boolean(initialData);
-   const initialConfig = initialData?.settingsConfig;
--  const [presetId, setPresetId] = useState(
--    isEdit ? "custom" : COPILOT_OFFICIAL_PRESET_ID,
--  );
-+  const [presetId, setPresetId] = useState("custom");
-   const [category, setCategory] = useState<ProviderCategory>(
--    initialData?.category ?? (isEdit ? "custom" : "official"),
-+    initialData?.category ?? "custom",
-   );
-   // 编辑时按配置认（没有 provider 节点的旧卡也是官方卡），新建时按选的预设
-   const isOfficial = isEdit
-@@ -350,12 +348,10 @@ export function CopilotProviderForm({
- 
-   const form = useForm<ProviderFormData>({
-     defaultValues: {
--      name: initialData?.name ?? (isEdit ? "" : copilotOfficialPreset.name),
-+      name: initialData?.name ?? "",
-       notes: initialData?.notes ?? "",
--      websiteUrl:
--        initialData?.websiteUrl ??
--        (isEdit ? "" : copilotOfficialPreset.websiteUrl),
--      icon: initialData?.icon ?? (isEdit ? "" : "githubcopilot"),
-+      websiteUrl: initialData?.websiteUrl ?? "",
-+      icon: initialData?.icon ?? "",
-       iconColor: initialData?.iconColor ?? "",
-       settingsConfig: "",
-     },
 diff --git a/src/components/providers/forms/ProviderForm.tsx b/src/components/providers/forms/ProviderForm.tsx
-index eb3478e..9656b98 100644
+index 9fdb767..776322d 100644
 --- a/src/components/providers/forms/ProviderForm.tsx
 +++ b/src/components/providers/forms/ProviderForm.tsx
 @@ -1,3 +1,4 @@
@@ -490,7 +472,7 @@ index eb3478e..9656b98 100644
  import {
    useEffect,
    useMemo,
-@@ -2449,6 +2450,10 @@ function ProviderFormFull({
+@@ -2677,6 +2678,10 @@ function ProviderFormFull({
        }
  
        opencodeForm.resetOpencodeState(config);
@@ -501,7 +483,7 @@ index eb3478e..9656b98 100644
  
        form.reset({
          name: preset.nameKey ? t(preset.nameKey) : preset.name,
-@@ -2475,6 +2480,10 @@ function ProviderFormFull({
+@@ -2703,6 +2708,10 @@ function ProviderFormFull({
        });
  
        openclawForm.resetOpenclawState(config);
@@ -513,7 +495,7 @@ index eb3478e..9656b98 100644
        // Update form fields
        form.reset({
 diff --git a/src/components/providers/forms/ProviderPresetSelector.tsx b/src/components/providers/forms/ProviderPresetSelector.tsx
-index 574f574..0213558 100644
+index 150c5c4..00cf6d1 100644
 --- a/src/components/providers/forms/ProviderPresetSelector.tsx
 +++ b/src/components/providers/forms/ProviderPresetSelector.tsx
 @@ -1,13 +1,13 @@
@@ -534,7 +516,7 @@ index 574f574..0213558 100644
  import type { CodexProviderPreset } from "@/config/codexProviderPresets";
  import type { GeminiProviderPreset } from "@/config/geminiProviderPresets";
  import type { ClaudeDesktopProviderPreset } from "@/config/claudeDesktopProviderPresets";
-@@ -39,29 +39,22 @@ import {
+@@ -41,29 +41,22 @@ import {
  } from "@/components/ui/select";
  import { ConfirmDialog } from "@/components/ConfirmDialog";
  import {
@@ -564,7 +546,7 @@ index 574f574..0213558 100644
    type PresetRowItem,
  } from "./presetGroups";
  
-@@ -131,8 +124,6 @@ export function getVisiblePresetRows(
+@@ -134,8 +127,6 @@ export function getVisiblePresetRows(
    return sortPresetRowsByName(found, t);
  }
  
@@ -573,7 +555,7 @@ index 574f574..0213558 100644
  interface ProviderPresetSelectorProps {
    selectedPresetId: string | null;
    presetEntries: PresetEntry[];
-@@ -205,6 +196,7 @@ export function ProviderPresetSelector({
+@@ -223,6 +214,7 @@ export function ProviderPresetSelector({
              onVersionChange={onPresetChange}
            />
          )}
@@ -581,7 +563,7 @@ index 574f574..0213558 100644
        </div>
      );
    }
-@@ -337,6 +329,7 @@ function PresetBar({
+@@ -355,6 +347,7 @@ function PresetBar({
            onVersionChange={onVersionChange}
          />
        )}
@@ -589,7 +571,7 @@ index 574f574..0213558 100644
      </div>
    );
  }
-@@ -556,326 +549,107 @@ function PresetPicker({
+@@ -574,326 +567,107 @@ function PresetPicker({
    onManageUniversalProviders,
  }: PresetPickerProps) {
    const { t } = useTranslation();
@@ -1007,10 +989,10 @@ index 574f574..0213558 100644
  
  function PresetRow({
 diff --git a/src/components/providers/forms/hooks/useApiKeyLink.ts b/src/components/providers/forms/hooks/useApiKeyLink.ts
-index 22bb092..4cee503 100644
+index 91838e6..f1d9bc6 100644
 --- a/src/components/providers/forms/hooks/useApiKeyLink.ts
 +++ b/src/components/providers/forms/hooks/useApiKeyLink.ts
-@@ -121,11 +121,10 @@ export function useApiKeyLink({
+@@ -123,11 +123,10 @@ export function useApiKeyLink({
  
    const linkPreset = currentPresetEntry?.preset ?? matchedPreset;
  
@@ -1027,10 +1009,10 @@ index 22bb092..4cee503 100644
    // 提取合作伙伴信息
    const isPartner = linkPreset?.isPartner ?? false;
 diff --git a/src/components/providers/forms/shared/ApiKeySection.tsx b/src/components/providers/forms/shared/ApiKeySection.tsx
-index 58ab841..d6abae4 100644
+index be9f94a..f18065e 100644
 --- a/src/components/providers/forms/shared/ApiKeySection.tsx
 +++ b/src/components/providers/forms/shared/ApiKeySection.tsx
-@@ -20,7 +20,7 @@ interface ApiKeySectionProps {
+@@ -21,7 +21,7 @@ interface ApiKeySectionProps {
    required?: boolean;
    isPartner?: boolean;
    partnerPromotionKey?: string;
@@ -1039,7 +1021,7 @@ index 58ab841..d6abae4 100644
    hint?: ReactNode;
  }
  
-@@ -35,7 +35,6 @@ export function ApiKeySection({
+@@ -36,7 +36,6 @@ export function ApiKeySection({
    placeholder,
    disabled,
    required = false,
@@ -1047,7 +1029,7 @@ index 58ab841..d6abae4 100644
    hint,
  }: ApiKeySectionProps) {
    const { t } = useTranslation();
-@@ -58,13 +57,8 @@ export function ApiKeySection({
+@@ -59,13 +58,8 @@ export function ApiKeySection({
      category !== "cloud_provider";
  
    const showLink = shouldShowLink && Boolean(websiteUrl);
@@ -1063,7 +1045,7 @@ index 58ab841..d6abae4 100644
  
    return (
      <ApiKeyInput
-@@ -91,7 +85,7 @@ export function ApiKeySection({
+@@ -96,7 +90,7 @@ export function ApiKeySection({
            </a>
          ) : null
        }
@@ -1072,11 +1054,39 @@ index 58ab841..d6abae4 100644
      />
    );
  }
+diff --git a/src/components/settings/AboutSection.tsx b/src/components/settings/AboutSection.tsx
+index a38c9c6..fe10ec2 100644
+--- a/src/components/settings/AboutSection.tsx
++++ b/src/components/settings/AboutSection.tsx
+@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
+ import { WhatsNewDialog } from "@/components/WhatsNewDialog";
+ import { startOnboardingTour } from "@/lib/onboardingTour";
+ import { WHATS_NEW_ENTRIES, entriesUpTo } from "@/lib/whatsNew";
++import upstreamLicense from "../../../LICENSE?raw";
+ import ccswitchLogo from "@/assets/icons/logo.svg";
+ import { extractErrorMessage } from "@/utils/errorUtils";
+ import { Switch } from "@/components/ui/switch";
+@@ -435,6 +436,15 @@ export function AboutSection({
+         </div>
+       )}
+
++      <details className="px-5 py-4">
++        <summary className="cursor-pointer text-body text-fg-1">
++          {t("settings.openSourceLicense")} · MIT
++        </summary>
++        <pre className="mt-3 select-text whitespace-pre-wrap break-words text-xs leading-relaxed text-fg-2">
++          {upstreamLicense}
++        </pre>
++      </details>
++
+       <WhatsNewDialog
+         open={whatsNewOpen}
+         onClose={() => setWhatsNewOpen(false)}
 diff --git a/src/components/universal/UniversalProviderFormModal.tsx b/src/components/universal/UniversalProviderFormModal.tsx
-index 6f76dd5..1a2da5a 100644
+index 948dd1f..d134be8 100644
 --- a/src/components/universal/UniversalProviderFormModal.tsx
 +++ b/src/components/universal/UniversalProviderFormModal.tsx
-@@ -159,7 +159,7 @@ model = "${model}"
+@@ -162,7 +162,7 @@ model = "${model}"
  model_reasoning_effort = "${reasoningEffort}"
  
  [model_providers.custom]
@@ -1086,7 +1096,7 @@ index 6f76dd5..1a2da5a 100644
  wire_api = "responses"
  requires_openai_auth = true`;
 diff --git a/src/config/claudeDesktopProviderPresets.ts b/src/config/claudeDesktopProviderPresets.ts
-index 40cadea..9b14036 100644
+index e4b5eb4..865f01d 100644
 --- a/src/config/claudeDesktopProviderPresets.ts
 +++ b/src/config/claudeDesktopProviderPresets.ts
 @@ -1,3 +1,4 @@
@@ -1094,14 +1104,14 @@ index 40cadea..9b14036 100644
  /**
   * Claude Desktop 预设供应商配置模板
   *
-@@ -2623,4 +2624,5 @@ export const claudeDesktopProviderPresets: ClaudeDesktopProviderPreset[] = [
+@@ -2719,4 +2720,5 @@ export const claudeDesktopProviderPresets: ClaudeDesktopProviderPreset[] = [
      ),
      icon: "aicoming",
    },
 +  ...ownedClaudeDesktopPresets,
  ];
 diff --git a/src/config/claudeProviderPresets.ts b/src/config/claudeProviderPresets.ts
-index 44163db..8ce2caf 100644
+index 2a09392..b3ca543 100644
 --- a/src/config/claudeProviderPresets.ts
 +++ b/src/config/claudeProviderPresets.ts
 @@ -1,3 +1,4 @@
@@ -1109,7 +1119,7 @@ index 44163db..8ce2caf 100644
  /**
   * 预设供应商配置模板
   */
-@@ -3258,4 +3259,5 @@ export const providerPresets: ProviderPreset[] = [
+@@ -3352,4 +3353,5 @@ export const providerPresets: ProviderPreset[] = [
      icon: "genesis",
      apiFormat: "openai_chat",
    },
@@ -1117,10 +1127,10 @@ index 44163db..8ce2caf 100644
  ];
 diff --git a/src/config/cleanProviderPolicy.ts b/src/config/cleanProviderPolicy.ts
 new file mode 100644
-index 0000000..5410eff
+index 0000000..0e5618a
 --- /dev/null
 +++ b/src/config/cleanProviderPolicy.ts
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,74 @@
 +import type { AnyPreset } from "@/components/providers/forms/ProviderPresetSelector";
 +
 +/**
@@ -1152,6 +1162,7 @@ index 0000000..5410eff
 +  "dsh-official-account",
 +  "copilot-official",
 +  "workbuddy-official",
++  "qoder-official-account",
 +]);
 +
 +export function connectionModeFor(preset: AnyPreset): ConnectionMode | null {
@@ -1195,7 +1206,7 @@ index 0000000..5410eff
 +  return null;
 +}
 diff --git a/src/config/codexProviderPresets.ts b/src/config/codexProviderPresets.ts
-index 5fd6676..f884054 100644
+index e8cfb3f..c48bef3 100644
 --- a/src/config/codexProviderPresets.ts
 +++ b/src/config/codexProviderPresets.ts
 @@ -1,3 +1,4 @@
@@ -1203,7 +1214,7 @@ index 5fd6676..f884054 100644
  /**
   * Codex 预设供应商配置模板
   */
-@@ -5091,4 +5092,5 @@ requires_openai_auth = true`,
+@@ -5261,4 +5262,5 @@ requires_openai_auth = true`,
        },
      ],
    },
@@ -1240,7 +1251,7 @@ index ea4860a..4f27246 100644
  export const DSH_ACCOUNT_PRESET_ID = "dsh-official-account";
  
 diff --git a/src/config/hermesProviderPresets.ts b/src/config/hermesProviderPresets.ts
-index 5189f4a..aa0bd12 100644
+index 79bbe73..ebb1ca0 100644
 --- a/src/config/hermesProviderPresets.ts
 +++ b/src/config/hermesProviderPresets.ts
 @@ -1,3 +1,4 @@
@@ -1248,14 +1259,14 @@ index 5189f4a..aa0bd12 100644
  /**
   * Hermes Agent provider presets configuration
   * Hermes uses custom_providers array in config.yaml
-@@ -3582,4 +3583,5 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
+@@ -3682,4 +3683,5 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
      },
      icon: "aicoming",
    },
 +  ...ownedHermesPresets,
  ];
 diff --git a/src/config/openclawProviderPresets.ts b/src/config/openclawProviderPresets.ts
-index 854cf49..6829a95 100644
+index 592be90..2d153de 100644
 --- a/src/config/openclawProviderPresets.ts
 +++ b/src/config/openclawProviderPresets.ts
 @@ -1,3 +1,4 @@
@@ -1263,14 +1274,14 @@ index 854cf49..6829a95 100644
  /**
   * OpenClaw provider presets configuration
   * OpenClaw uses models.providers structure with custom provider configs
-@@ -6601,4 +6602,5 @@ export const openclawProviderPresets: OpenClawProviderPreset[] = [
+@@ -6805,4 +6806,5 @@ export const openclawProviderPresets: OpenClawProviderPreset[] = [
      },
      icon: "aicoming",
    },
 +  ...ownedOpenclawPresets,
  ];
 diff --git a/src/config/opencodeProviderPresets.ts b/src/config/opencodeProviderPresets.ts
-index f5020e8..fb28258 100644
+index 0ef131f..7c2a65e 100644
 --- a/src/config/opencodeProviderPresets.ts
 +++ b/src/config/opencodeProviderPresets.ts
 @@ -1,3 +1,4 @@
@@ -1278,7 +1289,7 @@ index f5020e8..fb28258 100644
  import type { ProviderCategory, OpenCodeProviderConfig } from "../types";
  import type { PresetTheme, TemplateValueConfig } from "./claudeProviderPresets";
  import type { PresetFamilyFields } from "./presetFamilies";
-@@ -4513,4 +4514,5 @@ export const opencodeProviderPresets: OpenCodeProviderPreset[] = [
+@@ -4686,4 +4687,5 @@ export const opencodeProviderPresets: OpenCodeProviderPreset[] = [
      },
      icon: "aicoming",
    },
@@ -1576,7 +1587,7 @@ index 0000000..0c7197e
 +  ),
 +];
 diff --git a/src/config/universalProviderPresets.ts b/src/config/universalProviderPresets.ts
-index 461c855..ae6afa5 100644
+index ab86a4a..01d102b 100644
 --- a/src/config/universalProviderPresets.ts
 +++ b/src/config/universalProviderPresets.ts
 @@ -59,21 +59,6 @@ const NEWAPI_DEFAULT_MODELS: UniversalProviderModels = {
@@ -1601,11 +1612,31 @@ index 461c855..ae6afa5 100644
    {
      name: "自定义网关",
      providerType: "custom_gateway",
+diff --git a/src/i18n/locales/de.json b/src/i18n/locales/de.json
+index 90b2e2f..4de2e6d 100644
+--- a/src/i18n/locales/de.json
++++ b/src/i18n/locales/de.json
+@@ -1159,6 +1159,7 @@
+     "releaseNotes": "Versionshinweise",
+     "viewReleaseNotes": "Versionshinweise zu dieser Version anzeigen",
+     "viewCurrentReleaseNotes": "Versionshinweise zur aktuellen Version anzeigen",
++    "openSourceLicense": "Open-Source-Lizenz",
+     "officialWebsite": "Offizielle Website",
+     "github": "GitHub",
+     "starPrompt": "Wenn Ihnen CC Switch geholfen hat, geben Sie uns bitte einen Stern auf GitHub – das bedeutet uns sehr viel",
 diff --git a/src/i18n/locales/en.json b/src/i18n/locales/en.json
-index 2d14fe7..5808151 100644
+index 6cdde59..85d6c39 100644
 --- a/src/i18n/locales/en.json
 +++ b/src/i18n/locales/en.json
-@@ -2342,6 +2342,17 @@
+@@ -1159,6 +1159,7 @@
+     "releaseNotes": "Release Notes",
+     "viewReleaseNotes": "View release notes for this version",
+     "viewCurrentReleaseNotes": "View current version release notes",
++    "openSourceLicense": "Open-source license",
+     "officialWebsite": "Official Website",
+     "github": "GitHub",
+     "starPrompt": "If CC Switch has helped you, please star us on GitHub — it means a lot to us",
+@@ -2504,6 +2505,17 @@
      "modelOptionValuePlaceholder": "{\"order\": [\"baseten\"]}"
    },
    "providerPreset": {
@@ -1624,10 +1655,18 @@ index 2d14fe7..5808151 100644
      "custom": "Custom Configuration",
      "other": "Other",
 diff --git a/src/i18n/locales/ja.json b/src/i18n/locales/ja.json
-index c6e1801..f73ce69 100644
+index 22b7aac..3d89761 100644
 --- a/src/i18n/locales/ja.json
 +++ b/src/i18n/locales/ja.json
-@@ -2342,6 +2342,17 @@
+@@ -1159,6 +1159,7 @@
+     "releaseNotes": "リリースノート",
+     "viewReleaseNotes": "このバージョンのリリースノートを見る",
+     "viewCurrentReleaseNotes": "現在のバージョンのリリースノートを見る",
++    "openSourceLicense": "オープンソースライセンス",
+     "officialWebsite": "公式サイト",
+     "github": "GitHub",
+     "starPrompt": "CC Switch がお役に立てたなら、GitHub でスターをお願いします。私たちにとって大きな励みになります",
+@@ -2504,6 +2505,17 @@
      "modelOptionValuePlaceholder": "{\"order\": [\"baseten\"]}"
    },
    "providerPreset": {
@@ -1645,11 +1684,43 @@ index c6e1801..f73ce69 100644
      "label": "プロバイダータイプ",
      "custom": "カスタム設定",
      "other": "その他",
+diff --git a/src/i18n/locales/ko.json b/src/i18n/locales/ko.json
+index dfcb2e9..02d1557 100644
+--- a/src/i18n/locales/ko.json
++++ b/src/i18n/locales/ko.json
+@@ -1159,6 +1159,7 @@
+     "releaseNotes": "릴리스 노트",
+     "viewReleaseNotes": "이 버전의 릴리스 노트 보기",
+     "viewCurrentReleaseNotes": "현재 버전 릴리스 노트 보기",
++    "openSourceLicense": "오픈 소스 라이선스",
+     "officialWebsite": "공식 홈페이지",
+     "github": "GitHub",
+     "starPrompt": "CC Switch가 도움이 되었다면 GitHub에서 Star를 눌러 주세요. 개발에 큰 힘이 됩니다.",
+diff --git a/src/i18n/locales/ru.json b/src/i18n/locales/ru.json
+index 813c27d..4b9298d 100644
+--- a/src/i18n/locales/ru.json
++++ b/src/i18n/locales/ru.json
+@@ -1159,6 +1159,7 @@
+     "releaseNotes": "Примечания к выпуску",
+     "viewReleaseNotes": "Показать примечания к выпуску для этой версии",
+     "viewCurrentReleaseNotes": "Показать примечания к текущей версии",
++    "openSourceLicense": "Лицензия открытого ПО",
+     "officialWebsite": "Официальный сайт",
+     "github": "GitHub",
+     "starPrompt": "Если CC Switch вам помог, поставьте звезду на GitHub — это очень важно для нас",
 diff --git a/src/i18n/locales/tr.json b/src/i18n/locales/tr.json
-index c9840cb..13734c8 100644
+index eeacd1f..5bfbe9a 100644
 --- a/src/i18n/locales/tr.json
 +++ b/src/i18n/locales/tr.json
-@@ -2271,6 +2271,17 @@
+@@ -1159,6 +1159,7 @@
+     "releaseNotes": "Sürüm Notları",
+     "viewReleaseNotes": "Bu sürümün sürüm notlarını görüntüle",
+     "viewCurrentReleaseNotes": "Mevcut sürüm sürüm notlarını görüntüle",
++    "openSourceLicense": "Açık kaynak lisansı",
+     "officialWebsite": "Resmi Web Sitesi",
+     "github": "GitHub",
+     "starPrompt": "CC Switch size yardımcı olduysa lütfen GitHub’da bize yıldız verin — bu bizim için çok şey ifade ediyor",
+@@ -2417,6 +2418,17 @@
      "modelOptionValuePlaceholder": "{\"order\": [\"baseten\"]}"
    },
    "providerPreset": {
@@ -1668,10 +1739,18 @@ index c9840cb..13734c8 100644
      "custom": "Özel Yapılandırma",
      "other": "Diğer",
 diff --git a/src/i18n/locales/zh-TW.json b/src/i18n/locales/zh-TW.json
-index 9e0fc11..eb89f77 100644
+index 00a8a50..7500329 100644
 --- a/src/i18n/locales/zh-TW.json
 +++ b/src/i18n/locales/zh-TW.json
-@@ -2342,6 +2342,17 @@
+@@ -1159,6 +1159,7 @@
+     "releaseNotes": "更新日誌",
+     "viewReleaseNotes": "檢視該版本更新日誌",
+     "viewCurrentReleaseNotes": "檢視目前版本更新日誌",
++    "openSourceLicense": "開源授權條款",
+     "officialWebsite": "官方網站",
+     "github": "GitHub",
+     "starPrompt": "如果 CC Switch 幫到了你，請在 GitHub 點個 Star，這對我們意義重大",
+@@ -2504,6 +2505,17 @@
      "modelOptionValuePlaceholder": "{\"order\": [\"baseten\"]}"
    },
    "providerPreset": {
@@ -1690,10 +1769,18 @@ index 9e0fc11..eb89f77 100644
      "custom": "自訂設定",
      "other": "其他",
 diff --git a/src/i18n/locales/zh.json b/src/i18n/locales/zh.json
-index c1bd28f..33069ed 100644
+index d285737..22996d7 100644
 --- a/src/i18n/locales/zh.json
 +++ b/src/i18n/locales/zh.json
-@@ -2342,6 +2342,17 @@
+@@ -1159,6 +1159,7 @@
+     "releaseNotes": "更新日志",
+     "viewReleaseNotes": "查看该版本更新日志",
+     "viewCurrentReleaseNotes": "查看当前版本更新日志",
++    "openSourceLicense": "开源许可证",
+     "officialWebsite": "官方网站",
+     "github": "GitHub",
+     "starPrompt": "如果 CC Switch 帮到了你，请在 GitHub 点个 Star，这对我们意义重大",
+@@ -2504,6 +2505,17 @@
      "modelOptionValuePlaceholder": "{\"order\": [\"baseten\"]}"
    },
    "providerPreset": {
@@ -1711,12 +1798,37 @@ index c1bd28f..33069ed 100644
      "label": "预设供应商",
      "custom": "自定义配置",
      "other": "其他",
+diff --git a/tests/components/CleanLicense.test.tsx b/tests/components/CleanLicense.test.tsx
+new file mode 100644
+index 0000000..dfaf6e8
+--- /dev/null
++++ b/tests/components/CleanLicense.test.tsx
+@@ -0,0 +1,19 @@
++import { render, screen } from "@testing-library/react";
++import userEvent from "@testing-library/user-event";
++import { expect, it, vi } from "vitest";
++import { AboutSection } from "@/components/settings/AboutSection";
++import license from "../../LICENSE?raw";
++
++vi.mock("@/contexts/UpdateContext", () => ({ useUpdate: () => ({}) }));
++vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "1.0.0" }));
++
++it("shows the complete bundled MIT notice offline in About", async () => {
++  const user = userEvent.setup();
++  render(<AboutSection isPortable={false} />);
++  const summary = screen.getByText(/MIT$/, { selector: "summary" });
++  await user.click(summary);
++  expect(summary.closest("details")).toHaveAttribute("open");
++  expect(summary.nextElementSibling?.textContent).toBe(license);
++  expect(license).toContain("Copyright (c) 2025 Jason Young");
++  expect(license).toContain("Permission is hereby granted");
++});
 diff --git a/tests/components/CleanProviders.test.tsx b/tests/components/CleanProviders.test.tsx
 new file mode 100644
-index 0000000..378223b
+index 0000000..c60993b
 --- /dev/null
 +++ b/tests/components/CleanProviders.test.tsx
-@@ -0,0 +1,281 @@
+@@ -0,0 +1,314 @@
 +import { render, renderHook, screen } from "@testing-library/react";
 +import userEvent from "@testing-library/user-event";
 +import { describe, expect, it, vi } from "vitest";
@@ -1737,6 +1849,11 @@ index 0000000..378223b
 +import { copilotProviderPresets } from "@/config/copilotProviderPresets";
 +import { workbuddyProviderPresets } from "@/config/workbuddyProviderPresets";
 +import { codebuddyProviderPresets } from "@/config/codebuddyProviderPresets";
++import {
++  qoderAccountPreset,
++  qoderProviderPresets,
++  QODER_ACCOUNT_PRESET_ID,
++} from "@/config/qoderProviderPresets";
 +import { zcodeProviderPresets } from "@/config/zcodeProviderPresets";
 +import { universalProviderPresets } from "@/config/universalProviderPresets";
 +import {
@@ -1765,6 +1882,7 @@ index 0000000..378223b
 +  ["workbuddy", workbuddyProviderPresets],
 +  ["codebuddy", codebuddyProviderPresets],
 +  ["zcode", zcodeProviderPresets],
++  ["qoder", qoderProviderPresets],
 +];
 +
 +const expectedServices: Record<string, string[]> = {
@@ -1844,6 +1962,33 @@ index 0000000..378223b
 +        .map((option) => option.getAttribute("value")),
 +    ).toEqual(["custom", String(official)]);
 +  });
++
++  it.each(["global", "cn"] as const)(
++    "keeps only Qoder %s login alongside custom configuration",
++    (edition) => {
++      render(
++        <ProviderPresetSelector
++          selectedPresetId="custom"
++          presetEntries={[
++            {
++              id: QODER_ACCOUNT_PRESET_ID,
++              preset: qoderAccountPreset(edition),
++            },
++            ...qoderProviderPresets.map((preset) => ({
++              id: preset.providerKey,
++              preset,
++            })),
++          ]}
++          onPresetChange={vi.fn()}
++        />,
++      );
++      expect(
++        screen
++          .getAllByRole("option")
++          .map((option) => option.getAttribute("value")),
++      ).toEqual(["custom", QODER_ACCOUNT_PRESET_ID]);
++    },
++  );
 +
 +  it("keeps cross-client OAuth choices wired to their original IDs", async () => {
 +    const choose = vi.fn();

@@ -480,6 +480,11 @@ def configure(source: Path) -> None:
     if data["signed_updates"]:
         updater["pubkey"] = data["updater_public_key"]
     tauri["bundle"]["createUpdaterArtifacts"] = data["signed_updates"]
+    # Keep the installed filename identical across WiX, macOS and Linux.
+    if "resources" in tauri["bundle"] or path.with_name("LICENSE.txt").exists():
+        fail("Upstream bundle resources changed; review the license packaging")
+    shutil.copyfile(source / "LICENSE", path.with_name("LICENSE.txt"))
+    tauri["bundle"]["resources"] = ["LICENSE.txt"]
     write_json(path, tauri)
     if data["signed_updates"]:
         # Tauri builds and signs a ZIP containing the MSI for Windows only.
@@ -588,6 +593,7 @@ def collect(source: Path, platform: str, destination: Path) -> None:
         name = f"CC-Switch-{version}-Windows{suffix}-Portable.zip"
         with zipfile.ZipFile(destination / name, "w", compression=zipfile.ZIP_DEFLATED) as stream:
             stream.write(executable, "cc-switch.exe")
+            stream.write(source / "LICENSE", "LICENSE.txt")
             marker = "# CC Switch portable build marker\nportable=true\n"
             if suffix:
                 marker += "arch=arm64\n"
@@ -808,7 +814,7 @@ def publish(directory: Path) -> None:
 
 Windows 安装版：[下载 x64 ZIP]({windows_url}.msi.zip) · [下载 ARM64 ZIP]({windows_url}-arm64.msi.zip)。解压后双击其中的 MSI 安装。便携版请选择 `-Portable.zip`。macOS 提供 DMG / ZIP，Linux 提供 AppImage / DEB / RPM。`.sig`、`latest.json` 和 macOS `.tar.gz` 是签名更新附件，手动安装不需要下载。
 
-这是个人维护的衍生构建，不是上游官方发行包；原项目 MIT 许可证及版权声明保留在源码中。
+这是个人维护的非官方衍生构建。各平台安装包、便携版和更新包均附带上游 MIT 许可证及版权声明，可在「设置 → 关于 → 开源许可证」离线阅读。
 """
     notes = STATE / "release-notes.md"
     notes.write_text(body, encoding="utf-8")

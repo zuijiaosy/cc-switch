@@ -16,6 +16,7 @@
     "openclaw",
     "opencode",
     "pi",
+    "qoder",
     "workbuddy",
     "zcode"
   ],
@@ -35,6 +36,7 @@
     "src/config/openclawProviderPresets.ts",
     "src/config/opencodeProviderPresets.ts",
     "src/config/piProviderPresets.ts",
+    "src/config/qoderProviderPresets.ts",
     "src/config/universalProviderPresets.ts",
     "src/config/workbuddyProviderPresets.ts",
     "src/config/zcodeProviderPresets.ts"
@@ -48,6 +50,7 @@
     "src/components/providers/forms/McodeProviderForm.tsx",
     "src/components/providers/forms/PiProviderForm.tsx",
     "src/components/providers/forms/ProviderForm.tsx",
+    "src/components/providers/forms/QoderProviderForm.tsx",
     "src/components/providers/forms/WorkBuddyProviderForm.tsx"
   ],
   "presentation_surfaces": {
@@ -68,6 +71,7 @@
     "src/components/providers/forms/PiProviderForm.tsx": 7,
     "src/components/providers/forms/ProviderForm.tsx": 51,
     "src/components/providers/forms/ProviderPresetSelector.tsx": 6,
+    "src/components/providers/forms/QoderProviderForm.tsx": 7,
     "src/components/providers/forms/WorkBuddyProviderForm.tsx": 7,
     "src/components/providers/forms/ZCodeFormFields.tsx": 8,
     "src/components/providers/forms/hooks/useApiKeyLink.ts": 8,
@@ -81,6 +85,7 @@
     "src-tauri/src/lib.rs": 1,
     "src-tauri/src/mode/controller.rs": 1,
     "src-tauri/src/services/provider/live.rs": 1,
-    "src-tauri/src/services/provider/mod.rs": 1
+    "src-tauri/src/services/provider/mod.rs": 1,
+    "src-tauri/src/services/provider/official_account_cards.rs": 1
   }
 }

@@ -224,6 +224,7 @@ jobs:
           mkdir -p ../dist
           cargo test --locked --release --lib clean_startup
           cargo test --locked --release --lib ensure_official_seed_tests
+          cargo test --locked --release --lib official_account_cards::tests
           cargo test --locked --release --test integration first_run_
           cargo test --locked --release --test integration import_default_config_grokbuild
           cargo test --locked --release --test integration codex_startup_import
@@ -333,6 +334,11 @@ jobs:
       - name: Install signature verifier
         if: needs.prepare.outputs.signed_updates == 'true'
         run: bash .clean/scripts/install-minisign.sh "$RUNNER_TEMP/cc-switch-tools"
+      - name: Verify the upstream MIT notice inside every installer and updater
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends 7zip libarchive-tools msitools squashfs-tools
+          python .clean/scripts/verify-packages.py release-assets
       - name: Verify all assets and publish atomically from a draft
         env:
           GH_TOKEN: ${{ github.token }}

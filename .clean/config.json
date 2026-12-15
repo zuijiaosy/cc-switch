@@ -1,8 +1,9 @@
 {
   "upstream_repository": "farion1231/cc-switch",
-  "release_revision": 4,
+  "release_revision": 5,
   "require_signed_updates": true,
   "test_paths": [
+    "tests/components/CleanLicense.test.tsx",
     "tests/components/CleanProviders.test.tsx",
     "tests/components/modelMetadataFill.test.ts",
     "tests/config/presetModelMetadata.test.ts",

@@ -208,6 +208,8 @@ class ReleaseGates(unittest.TestCase):
     def test_manual_mode_removes_all_official_update_endpoints(self):
         source = self.root / "source"
         (source / "src-tauri").mkdir(parents=True)
+        notice = (release.ROOT / "site/LICENSE.txt").read_bytes()
+        (source / "LICENSE").write_bytes(notice)
         release.write_json(source / "package.json", {"version": "4.0.35"})
         release.write_json(source / "src-tauri/tauri.conf.json", {
             "version": "4.0.35", "identifier": "com.ccswitch.desktop", "bundle": {"createUpdaterArtifacts": True},
@@ -218,6 +220,8 @@ class ReleaseGates(unittest.TestCase):
         conf = json.loads((source / "src-tauri/tauri.conf.json").read_text())
         self.assertEqual(conf["plugins"]["updater"]["endpoints"], [])
         self.assertFalse(conf["bundle"]["createUpdaterArtifacts"])
+        self.assertEqual(conf["bundle"]["resources"], ["LICENSE.txt"])
+        self.assertEqual((source / "src-tauri/LICENSE.txt").read_bytes(), notice)
         self.assertEqual(conf["plugins"]["deep-link"]["desktop"]["schemes"], ["ccswitch"])
         self.assertEqual(conf["identifier"], "com.ccswitch.desktop")
 

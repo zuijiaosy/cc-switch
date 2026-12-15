@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from clean_guard import RELEASE_LINK_FILES, assert_allowed_diff
+from clean_guard import CLEAN_DIR, RELEASE_LINK_FILES, assert_allowed_diff
 from release import expected_updater_endpoints, public_key_material
 
 
@@ -32,6 +32,15 @@ def verify_update_configuration(tauri: dict, provenance: dict, repository: str |
         raise RuntimeError("Native updater artifact generation differs from the approved signing mode.")
 
 
+def verify_license(source: Path, tauri: dict) -> None:
+    notice = (source / "LICENSE").read_bytes()
+    if not notice or notice != (CLEAN_DIR / "site/LICENSE.txt").read_bytes():
+        raise RuntimeError("Upstream LICENSE changed; review it and update the website copy.")
+    if (tauri["bundle"].get("resources") != ["LICENSE.txt"]
+            or (source / "src-tauri/LICENSE.txt").read_bytes() != notice):
+        raise RuntimeError("Missing or modified upstream LICENSE in native bundle resources.")
+
+
 def main() -> None:
     source = Path(sys.argv[1]).resolve(strict=True)
     assert_allowed_diff(source)
@@ -40,6 +49,7 @@ def main() -> None:
         if "https://github.com/farion1231/cc-switch/releases" in text:
             raise RuntimeError(f"Official binary download URL survived in {relative}.")
     tauri = json.loads((source / "src-tauri/tauri.conf.json").read_text())
+    verify_license(source, tauri)
     package = json.loads((source / "package.json").read_text())
     if tauri["version"] != package["version"]:
         raise RuntimeError("Package and native application versions disagree.")

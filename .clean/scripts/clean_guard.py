@@ -82,6 +82,7 @@ RELEASE_LINK_FILES = {
 
 def assert_allowed_diff(source: Path) -> None:
     allowed = patch_paths() | RELEASE_LINK_FILES | {
+        "src-tauri/LICENSE.txt",
         "src-tauri/tauri.conf.json", "src-tauri/tauri.windows.conf.json", "clean-build-provenance.json"
     }
     changed = set(git(source, "diff", "--name-only", "HEAD").splitlines())

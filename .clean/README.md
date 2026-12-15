@@ -164,6 +164,16 @@ Windows x64 和 ARM64 从 r4 起下载 `.msi.zip`，解压后运行 MSI。Tauri 
 
 所有平台的产物清单必须引用同一个源码快照 SHA。已发布的 Release 不被覆盖；同一标签的草稿只在来源提交一致时续传。这是个人维护的衍生构建；原项目 MIT 许可证和版权声明保留。
 
+## 随包分发 MIT 许可证
+
+从 r5 起，发布流程以锁定的上游源码根目录 `LICENSE` 为准，保留原版权、许可和免责声明。「设置 → 关于 → 开源许可证」直接嵌入原文，可离线展开阅读。下载站和 MinIO 仍提供独立副本。
+
+- Windows 安装版把 `LICENSE.txt` 安装到程序目录，签名更新 ZIP 根目录仍只有 MSI。便携版把 `LICENSE.txt` 放在 `cc-switch.exe` 旁。
+- macOS 的 DMG、ZIP 和自动更新包都在应用内的 `Contents/Resources/LICENSE.txt` 保留原文。
+- Linux 的 DEB、RPM 和 AppImage 都包含 `usr/lib/cc-switch/LICENSE.txt`。
+
+构建前，`verify-clean.py` 比对上游原文、站点副本和 Tauri 资源。上游许可变化时先复核条款和版权信息，再更新站点副本与相关测试。发布前，Ubuntu 上的 `python .clean/scripts/verify-packages.py release-assets` 读取 `.clean-state/` 下的构建记录与源码归档，检查每个安装包和更新包中的许可原文。缺件、内容不符或不支持的格式都会阻止发布。该检查使用 `7zip`、`libarchive-tools`、`msitools` 和 `squashfs-tools`，无需执行安装器或修改签名包。
+
 ## MinIO 直连下载与下载站
 
 除 GitHub Release 外，每次发布后由 [`mirror-minio.yml`](../.github/workflows/mirror-minio.yml) 把安装包镜像到 fiber 上的 MinIO（`oss.codexzh.com`），供下载站 [ccswitch.codexzh.com](https://ccswitch.codexzh.com) 直链下载。它与客户端自动更新无关：应用内更新源仍按上文配置，镜像失败不影响 GitHub Release。

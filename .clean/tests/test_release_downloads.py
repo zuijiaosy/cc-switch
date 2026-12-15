@@ -184,12 +184,14 @@ class DownloadReleaseGates(unittest.TestCase):
 
     def test_native_configuration_and_verifier_accept_only_expected_endpoints_and_key(self):
         source, data = self.source(), self.data(self.BASE)
+        (source / "LICENSE").write_bytes((release.ROOT / "site/LICENSE.txt").read_bytes())
         windows_path = source / "src-tauri/tauri.windows.conf.json"
         release.write_json(windows_path, {"bundle": {"windows": {"digestAlgorithm": "sha256"}}})
         with patch.object(release, "read_state", return_value=data):
             release.configure(source)
         conf = json.loads((source / "src-tauri/tauri.conf.json").read_text())
         self.assertIs(conf["bundle"]["createUpdaterArtifacts"], True)
+        verify.verify_license(source, conf)
         self.assertEqual(json.loads(windows_path.read_text())["bundle"], {
             "createUpdaterArtifacts": "v1Compatible", "windows": {"digestAlgorithm": "sha256"},
         })
@@ -289,9 +291,30 @@ class DownloadReleaseGates(unittest.TestCase):
                 "source_archive_sha256": data["source_archive_sha256"], "assets": names, "macos_notarized": False})
         return assets, data
 
+    def test_missing_or_changed_license_blocks_native_builds(self):
+        source = self.root / "source"
+        (source / "src-tauri").mkdir(parents=True)
+        notice = (release.ROOT / "site/LICENSE.txt").read_bytes()
+        (source / "LICENSE").write_bytes(notice)
+        resource = source / "src-tauri/LICENSE.txt"
+        resource.write_bytes(notice)
+        tauri = {"bundle": {"resources": ["LICENSE.txt"]}}
+        verify.verify_license(source, tauri)
+        with self.assertRaisesRegex(RuntimeError, "bundle resources"):
+            verify.verify_license(source, {"bundle": {}})
+        resource.write_bytes(b"MIT")
+        with self.assertRaisesRegex(RuntimeError, "bundle resources"):
+            verify.verify_license(source, tauri)
+        (source / "LICENSE").write_bytes(b"MIT")
+        with self.assertRaisesRegex(RuntimeError, "Upstream LICENSE changed"):
+            verify.verify_license(source, tauri)
+
     def test_windows_collector_publishes_the_original_signed_zip_for_each_architecture(self):
         data = dict(self.data(), source_archive_sha256="a" * 64)
         source = self.root / "source"
+        source.mkdir()
+        notice = (release.ROOT / "site/LICENSE.txt").read_bytes()
+        (source / "LICENSE").write_bytes(notice)
         for arch, target, platform, suffix in (("x64", "release", "windows-x86_64", ""),
                                                ("arm64", "aarch64-pc-windows-msvc/release", "windows-aarch64", "-arm64")):
             with self.subTest(arch=arch):
@@ -319,7 +342,8 @@ class DownloadReleaseGates(unittest.TestCase):
                 recorded = json.loads((assets / f"build-windows-{arch}.json").read_text())
                 self.assertEqual(set(recorded["assets"]), {name, name + ".sig", portable})
                 with zipfile.ZipFile(assets / portable) as stream:
-                    self.assertEqual(set(stream.namelist()), {"cc-switch.exe", "portable.ini"})
+                    self.assertEqual(set(stream.namelist()), {"cc-switch.exe", "portable.ini", "LICENSE.txt"})
+                    self.assertEqual(stream.read("LICENSE.txt"), notice)
                 with patch.object(release, "read_state", return_value=dict(data, signed_updates=False)):
                     manual = self.root / (arch + "-unsigned")
                     release.collect(source, f"windows-{arch}", manual)
