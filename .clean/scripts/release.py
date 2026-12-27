@@ -799,7 +799,7 @@ def publish(directory: Path) -> None:
     windows_url = f"https://github.com/{repository}/releases/download/{tag}/CC-Switch-{data['upstream_tag']}-Windows"
     body = f"""## CC Switch {data['upstream_tag']} · 自有供应商版 r{data['revision']}
 
-基于 [官方 {data['upstream_tag']}]({data['upstream_release_url']})，移除官方内置供应商推荐与广告，仅加入 CodexZH（`api.codexzh.com`）与 CcodeZH（`api.ccodezh.com`）两个自有供应商预设；自定义供应商、网站导入、账户认证和其他应用功能沿用上游。预设不含 API Key，选择后由使用者填写自己的 Key 并保存。
+基于 [官方 {data['upstream_tag']}]({data['upstream_release_url']})，移除第三方供应商推荐与广告，在供应商模板中保留客户端官方账号登录入口，并提供 CodexZH（`api.codexzh.com`）与 CcodeZH（`api.ccodezh.com`）两个自有供应商预设；自定义供应商、网站导入、账户认证和其他应用功能沿用上游。自有预设不含 API Key，选择后由使用者填写自己的 Key 并保存。
 
 {updater_note}
 

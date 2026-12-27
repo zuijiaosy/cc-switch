@@ -38,18 +38,18 @@ index 6f0569c..728d9d5 100644
  }
  
 diff --git a/src-tauri/src/database/dao/providers.rs b/src-tauri/src/database/dao/providers.rs
-index 1592019..87eceef 100644
+index 456cf4d..a151c4f 100644
 --- a/src-tauri/src/database/dao/providers.rs
 +++ b/src-tauri/src/database/dao/providers.rs
-@@ -904,64 +904,13 @@ impl Database {
+@@ -970,64 +970,13 @@ impl Database {
          Ok(max.map(|v| (v + 1) as usize).unwrap_or(0))
      }
  
--    /// 启动时调用：补齐缺失的官方预设供应商（Claude / Codex / Gemini）。
+-    /// 启动时调用：补齐缺失的官方预设供应商（Claude / Claude Desktop / Codex / Gemini / Grok Build）。
 +    /// Clean distribution: never insert bundled provider cards at startup.
      ///
 -    /// 使用 settings flag `official_providers_seeded` 保证每个数据库只执行一次：
--    /// - 全新用户：seed 三条官方预设
+-    /// - 全新用户：seed 五条官方预设（见 `OFFICIAL_SEEDS`）
 -    /// - 老用户升级：同样会触发一次（flag 不存在），追加到末尾，不影响已有排序
 -    /// - 用户删除 seed 后：不再重建（flag 已为 true），尊重用户意图
 -    ///
@@ -110,7 +110,7 @@ index 1592019..87eceef 100644
      }
  
      /// 按 id 兜底插入单条 official seed（仅当目标表中该 id 不存在时插入）。
-@@ -1026,6 +975,41 @@ mod ensure_official_seed_tests {
+@@ -1092,6 +1041,41 @@ mod ensure_official_seed_tests {
          GROKBUILD_OFFICIAL_PROVIDER_ID,
      };
  
@@ -152,7 +152,7 @@ index 1592019..87eceef 100644
      #[test]
      fn ensure_inserts_when_missing() {
          let db = Database::memory().expect("memory db");
-@@ -1049,7 +1033,8 @@ mod ensure_official_seed_tests {
+@@ -1115,7 +1099,8 @@ mod ensure_official_seed_tests {
      #[test]
      fn ensure_skips_when_present_and_preserves_customization() {
          let db = Database::memory().expect("memory db");
@@ -162,7 +162,7 @@ index 1592019..87eceef 100644
  
          let mut renamed = db
              .get_provider_by_id(CLAUDE_DESKTOP_OFFICIAL_PROVIDER_ID, &AppType::ClaudeDesktop)
-@@ -1077,7 +1062,8 @@ mod ensure_official_seed_tests {
+@@ -1143,7 +1128,8 @@ mod ensure_official_seed_tests {
      #[test]
      fn ensure_recreates_codex_official_seed_after_deletion() {
          let db = Database::memory().expect("memory db");
@@ -172,7 +172,7 @@ index 1592019..87eceef 100644
          db.delete_provider(&AppType::Codex, CODEX_OFFICIAL_PROVIDER_ID)
              .expect("delete Codex official");
  
-@@ -1096,7 +1082,8 @@ mod ensure_official_seed_tests {
+@@ -1162,7 +1148,8 @@ mod ensure_official_seed_tests {
      #[test]
      fn ensure_recreates_grokbuild_official_seed_after_deletion() {
          let db = Database::memory().expect("memory db");
@@ -197,14 +197,14 @@ index b42259b..f411a4c 100644
  //! 字段与前端预设保持一致，参见：
  //! - `src/config/claudeProviderPresets.ts`（"Claude Official"）
 diff --git a/src-tauri/src/lib.rs b/src-tauri/src/lib.rs
-index e000e9a..d4117e4 100644
+index c6883a7..66c207c 100644
 --- a/src-tauri/src/lib.rs
 +++ b/src-tauri/src/lib.rs
-@@ -880,11 +880,8 @@ pub fn run() {
+@@ -889,11 +889,8 @@ pub fn run() {
                  Err(e) => log::warn!("✗ Failed to read skills migration flag: {e}"),
              }
  
--            // 1.5. 自动导入 live 配置 + seed 官方预设供应商（Claude / Codex / Gemini）
+-            // 1.5. 自动导入 live 配置 + seed 官方预设供应商（Claude / Claude Desktop / Codex / Gemini / Grok Build）
 -            //
 -            // 先 import 后 seed 是有意为之：先把用户手动配置的 settings.json / auth.json / .env
 -            // 落成 "default" provider 设为 current，再追加官方预设（is_current=false）。
@@ -507,10 +507,10 @@ index 9fdb767..776322d 100644
        // Update form fields
        form.reset({
 diff --git a/src/components/providers/forms/ProviderPresetSelector.tsx b/src/components/providers/forms/ProviderPresetSelector.tsx
-index 150c5c4..00cf6d1 100644
+index 150c5c4..9112b49 100644
 --- a/src/components/providers/forms/ProviderPresetSelector.tsx
 +++ b/src/components/providers/forms/ProviderPresetSelector.tsx
-@@ -1,13 +1,13 @@
+@@ -1,13 +1,16 @@
 -import { useEffect, useMemo, useRef, useState } from "react";
 +import { useEffect, useRef, useState } from "react";
  import { createPortal } from "react-dom";
@@ -520,7 +520,10 @@ index 150c5c4..00cf6d1 100644
 +import { SlidersHorizontal, Zap } from "lucide-react";
  import { Button } from "@/components/ui/button";
 -import { Input } from "@/components/ui/input";
-+import { connectionModeFor } from "@/config/cleanProviderPolicy";
++import {
++  connectionModeFor,
++  isNativeAccount,
++} from "@/config/cleanProviderPolicy";
  import { ClaudeIcon, CodexIcon, GeminiIcon } from "@/components/BrandIcons";
  import { ProviderIconBox } from "@/components/ProviderIconBox";
  import type { ProviderPreset } from "@/config/claudeProviderPresets";
@@ -528,7 +531,7 @@ index 150c5c4..00cf6d1 100644
  import type { CodexProviderPreset } from "@/config/codexProviderPresets";
  import type { GeminiProviderPreset } from "@/config/geminiProviderPresets";
  import type { ClaudeDesktopProviderPreset } from "@/config/claudeDesktopProviderPresets";
-@@ -41,29 +41,22 @@ import {
+@@ -41,29 +44,22 @@ import {
  } from "@/components/ui/select";
  import { ConfirmDialog } from "@/components/ConfirmDialog";
  import {
@@ -558,7 +561,7 @@ index 150c5c4..00cf6d1 100644
    type PresetRowItem,
  } from "./presetGroups";
  
-@@ -134,8 +127,6 @@ export function getVisiblePresetRows(
+@@ -134,8 +130,6 @@ export function getVisiblePresetRows(
    return sortPresetRowsByName(found, t);
  }
  
@@ -567,7 +570,7 @@ index 150c5c4..00cf6d1 100644
  interface ProviderPresetSelectorProps {
    selectedPresetId: string | null;
    presetEntries: PresetEntry[];
-@@ -223,6 +214,7 @@ export function ProviderPresetSelector({
+@@ -223,6 +217,7 @@ export function ProviderPresetSelector({
              onVersionChange={onPresetChange}
            />
          )}
@@ -575,7 +578,7 @@ index 150c5c4..00cf6d1 100644
        </div>
      );
    }
-@@ -355,6 +347,7 @@ function PresetBar({
+@@ -355,6 +350,7 @@ function PresetBar({
            onVersionChange={onVersionChange}
          />
        )}
@@ -583,7 +586,7 @@ index 150c5c4..00cf6d1 100644
      </div>
    );
  }
-@@ -574,326 +567,107 @@ function PresetPicker({
+@@ -574,326 +570,112 @@ function PresetPicker({
    onManageUniversalProviders,
  }: PresetPickerProps) {
    const { t } = useTranslation();
@@ -631,7 +634,10 @@ index 150c5c4..00cf6d1 100644
 -          )
 -        : [],
 -    [onUniversalPresetSelect, query],
--  );
++  // Keep native sign-in available in both the template grid and connection menu.
++  const templates = entries.filter(
++    ({ preset }) => ownedProviderDetails(preset) || isNativeAccount(preset),
+   );
 -
 -  const countFor = (key: PickerCategory) => {
 -    if (key === "universal") return matchingUniversal.length;
@@ -683,9 +689,8 @@ index 150c5c4..00cf6d1 100644
 -    searching &&
 -    matching.length === 0 &&
 -    (category !== "universal" || matchingUniversal.length === 0);
-+  // Only this distribution's explicitly registered services are selectable.
-+  // Dedicated account / SDK / plugin modes remain available separately.
-+  const owned = entries.filter((entry) => ownedProviderDetails(entry.preset));
++  const loginLabel = (preset: AnyPreset) =>
++    t(`providerPreset.loginWith.${loginAccountKey(appId, preset)}`);
 +  const modes = entries.filter((entry) => connectionModeFor(entry.preset));
 +  const selectedMode = modes.some((entry) => entry.id === selectedPresetId)
 +    ? selectedPresetId!
@@ -755,7 +760,7 @@ index 150c5c4..00cf6d1 100644
 -          role="group"
 -          aria-label={t("providerPreset.categoriesLabel")}
 -          className="flex w-[168px] shrink-0 flex-col gap-0.5 overflow-y-auto"
-+      {owned.length > 0 && (
++      {templates.length > 0 && (
 +        <section
 +          className="space-y-2"
 +          aria-label={t("providerPreset.owned.title")}
@@ -786,12 +791,16 @@ index 150c5c4..00cf6d1 100644
 +            {t("providerPreset.owned.title")}
 +          </h3>
 +          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-+            {owned.map((entry) => (
++            {templates.map((entry) => (
 +              <PresetRow
 +                key={entry.id}
 +                icon={<PresetIconBox preset={entry.preset} />}
 +                name={presetDisplayName(entry.preset, t)}
-+                detail={t(ownedProviderDetails(entry.preset)!.hintKey)}
++                detail={
++                  isNativeAccount(entry.preset)
++                    ? loginLabel(entry.preset)
++                    : t(ownedProviderDetails(entry.preset)!.hintKey)
++                }
 +                selected={entry.id === selectedPresetId}
 +                onClick={() => onPick(entry.id)}
                />
@@ -890,9 +899,7 @@ index 150c5c4..00cf6d1 100644
 +              {modes.map((entry) => (
 +                <option key={entry.id} value={entry.id}>
 +                  {connectionModeFor(entry.preset) === "account"
-+                    ? t(
-+                        `providerPreset.loginWith.${loginAccountKey(appId, entry.preset)}`,
-+                      )
++                    ? loginLabel(entry.preset)
 +                    : presetDisplayName(entry.preset, t)}
 +                </option>
                ))}
@@ -1021,10 +1028,10 @@ index 91838e6..f1d9bc6 100644
    // 提取合作伙伴信息
    const isPartner = linkPreset?.isPartner ?? false;
 diff --git a/src/components/providers/forms/shared/ApiKeySection.tsx b/src/components/providers/forms/shared/ApiKeySection.tsx
-index be9f94a..f18065e 100644
+index d6bee54..8d9dc2d 100644
 --- a/src/components/providers/forms/shared/ApiKeySection.tsx
 +++ b/src/components/providers/forms/shared/ApiKeySection.tsx
-@@ -21,7 +21,7 @@ interface ApiKeySectionProps {
+@@ -23,7 +23,7 @@ interface ApiKeySectionProps {
    required?: boolean;
    isPartner?: boolean;
    partnerPromotionKey?: string;
@@ -1033,15 +1040,15 @@ index be9f94a..f18065e 100644
    hint?: ReactNode;
  }
  
-@@ -36,7 +36,6 @@ export function ApiKeySection({
+@@ -38,7 +38,6 @@ export function ApiKeySection({
    placeholder,
    disabled,
    required = false,
 -  partnerPromotionKey,
    hint,
+   error,
  }: ApiKeySectionProps) {
-   const { t } = useTranslation();
-@@ -59,13 +58,8 @@ export function ApiKeySection({
+@@ -62,13 +61,8 @@ export function ApiKeySection({
      category !== "cloud_provider";
  
    const showLink = shouldShowLink && Boolean(websiteUrl);
@@ -1057,15 +1064,15 @@ index be9f94a..f18065e 100644
  
    return (
      <ApiKeyInput
-@@ -96,7 +90,7 @@ export function ApiKeySection({
+@@ -99,7 +93,7 @@ export function ApiKeySection({
            </a>
          ) : null
        }
 -      hint={promotion || hint || undefined}
 +      hint={hint || undefined}
+       error={error}
      />
    );
- }
 diff --git a/src/components/settings/AboutSection.tsx b/src/components/settings/AboutSection.tsx
 index a38c9c6..fe10ec2 100644
 --- a/src/components/settings/AboutSection.tsx
@@ -1123,7 +1130,7 @@ index e4b5eb4..865f01d 100644
 +  ...ownedClaudeDesktopPresets,
  ];
 diff --git a/src/config/claudeProviderPresets.ts b/src/config/claudeProviderPresets.ts
-index 2a09392..b3ca543 100644
+index 82eec0a..19fc6b1 100644
 --- a/src/config/claudeProviderPresets.ts
 +++ b/src/config/claudeProviderPresets.ts
 @@ -1,3 +1,4 @@
@@ -1131,18 +1138,18 @@ index 2a09392..b3ca543 100644
  /**
   * 预设供应商配置模板
   */
-@@ -3352,4 +3353,5 @@ export const providerPresets: ProviderPreset[] = [
-     icon: "genesis",
-     apiFormat: "openai_chat",
+@@ -3526,4 +3527,5 @@ export const providerPresets: ProviderPreset[] = [
+     icon: "anthropic",
+     iconColor: "#D4915D",
    },
 +  ...ownedClaudePresets,
  ];
 diff --git a/src/config/cleanProviderPolicy.ts b/src/config/cleanProviderPolicy.ts
 new file mode 100644
-index 0000000..0e5618a
+index 0000000..67c32c6
 --- /dev/null
 +++ b/src/config/cleanProviderPolicy.ts
-@@ -0,0 +1,74 @@
+@@ -0,0 +1,80 @@
 +import type { AnyPreset } from "@/components/providers/forms/ProviderPresetSelector";
 +
 +/**
@@ -1177,10 +1184,18 @@ index 0000000..0e5618a
 +  "qoder-official-account",
 +]);
 +
++export function isNativeAccount(preset: AnyPreset): boolean {
++  return (
++    preset.category === "official" &&
++    (NATIVE_ACCOUNT_NAMES.has(preset.name) ||
++      ("providerKey" in preset &&
++        NATIVE_ACCOUNT_KEYS.has(preset.providerKey ?? "")))
++  );
++}
++
 +export function connectionModeFor(preset: AnyPreset): ConnectionMode | null {
 +  const fields = preset as AnyPreset & {
 +    providerType?: string;
-+    providerKey?: string;
 +    settingsConfig?: {
 +      api?: string;
 +      npm?: string;
@@ -1191,9 +1206,7 @@ index 0000000..0e5618a
 +
 +  if (
 +    MANAGED_ACCOUNT_TYPES.has(fields.providerType ?? "") ||
-+    (preset.category === "official" &&
-+      (NATIVE_ACCOUNT_NAMES.has(preset.name) ||
-+        NATIVE_ACCOUNT_KEYS.has(fields.providerKey ?? "")))
++    isNativeAccount(preset)
 +  ) {
 +    return "account";
 +  }
@@ -1263,7 +1276,7 @@ index ea4860a..4f27246 100644
  export const DSH_ACCOUNT_PRESET_ID = "dsh-official-account";
  
 diff --git a/src/config/hermesProviderPresets.ts b/src/config/hermesProviderPresets.ts
-index 79bbe73..ebb1ca0 100644
+index d3ea60d..ceb908b 100644
 --- a/src/config/hermesProviderPresets.ts
 +++ b/src/config/hermesProviderPresets.ts
 @@ -1,3 +1,4 @@
@@ -1271,14 +1284,14 @@ index 79bbe73..ebb1ca0 100644
  /**
   * Hermes Agent provider presets configuration
   * Hermes uses custom_providers array in config.yaml
-@@ -3682,4 +3683,5 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
+@@ -3860,4 +3861,5 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
+       model: { default: "deepseek-v4.1-flash", provider: "opendesign" },
      },
-     icon: "aicoming",
    },
 +  ...ownedHermesPresets,
  ];
 diff --git a/src/config/openclawProviderPresets.ts b/src/config/openclawProviderPresets.ts
-index 592be90..2d153de 100644
+index 4dad5cc..85ba5d4 100644
 --- a/src/config/openclawProviderPresets.ts
 +++ b/src/config/openclawProviderPresets.ts
 @@ -1,3 +1,4 @@
@@ -1286,9 +1299,9 @@ index 592be90..2d153de 100644
  /**
   * OpenClaw provider presets configuration
   * OpenClaw uses models.providers structure with custom provider configs
-@@ -6805,4 +6806,5 @@ export const openclawProviderPresets: OpenClawProviderPreset[] = [
+@@ -7188,4 +7189,5 @@ export const openclawProviderPresets: OpenClawProviderPreset[] = [
+       },
      },
-     icon: "aicoming",
    },
 +  ...ownedOpenclawPresets,
  ];
@@ -1625,30 +1638,30 @@ index ab86a4a..01d102b 100644
      name: "自定义网关",
      providerType: "custom_gateway",
 diff --git a/src/i18n/locales/de.json b/src/i18n/locales/de.json
-index 90b2e2f..4de2e6d 100644
+index 8b9acec..349a3fa 100644
 --- a/src/i18n/locales/de.json
 +++ b/src/i18n/locales/de.json
-@@ -1159,6 +1159,7 @@
+@@ -1019,6 +1019,7 @@
+     "checkUpdateFailed": "Die Suche nach Updates ist fehlgeschlagen, bitte versuchen Sie es später erneut.",
+     "openReleaseNotesFailed": "Die Versionshinweise konnten nicht geöffnet werden",
      "releaseNotes": "Versionshinweise",
-     "viewReleaseNotes": "Versionshinweise zu dieser Version anzeigen",
-     "viewCurrentReleaseNotes": "Versionshinweise zur aktuellen Version anzeigen",
 +    "openSourceLicense": "Open-Source-Lizenz",
      "officialWebsite": "Offizielle Website",
      "github": "GitHub",
      "starPrompt": "Wenn Ihnen CC Switch geholfen hat, geben Sie uns bitte einen Stern auf GitHub – das bedeutet uns sehr viel",
 diff --git a/src/i18n/locales/en.json b/src/i18n/locales/en.json
-index 6cdde59..85d6c39 100644
+index f719fcc..8684c66 100644
 --- a/src/i18n/locales/en.json
 +++ b/src/i18n/locales/en.json
-@@ -1159,6 +1159,7 @@
+@@ -1019,6 +1019,7 @@
+     "checkUpdateFailed": "Failed to check for updates, please try again later.",
+     "openReleaseNotesFailed": "Failed to open release notes",
      "releaseNotes": "Release Notes",
-     "viewReleaseNotes": "View release notes for this version",
-     "viewCurrentReleaseNotes": "View current version release notes",
 +    "openSourceLicense": "Open-source license",
      "officialWebsite": "Official Website",
      "github": "GitHub",
      "starPrompt": "If CC Switch has helped you, please star us on GitHub — it means a lot to us",
-@@ -2504,6 +2505,17 @@
+@@ -2246,6 +2247,17 @@
      "modelOptionValuePlaceholder": "{\"order\": [\"baseten\"]}"
    },
    "providerPreset": {
@@ -1663,22 +1676,22 @@ index 6cdde59..85d6c39 100644
 +      "ccodezhCodex": "Requires a CcodeZH API key in the cx group. Claude-group keys cannot access Codex.",
 +      "ccodezhThirdParty": "Requires a CcodeZH API key in the cc-3 or cc-n group."
 +    },
-     "label": "Provider Preset",
      "custom": "Custom Configuration",
-     "other": "Other",
+     "searchAriaLabel": "Search provider presets",
+     "searchPlaceholder": "Search name or URL, e.g. kimi, zhipu, openrouter",
 diff --git a/src/i18n/locales/ja.json b/src/i18n/locales/ja.json
-index 22b7aac..3d89761 100644
+index 68ec568..2a23902 100644
 --- a/src/i18n/locales/ja.json
 +++ b/src/i18n/locales/ja.json
-@@ -1159,6 +1159,7 @@
+@@ -1019,6 +1019,7 @@
+     "checkUpdateFailed": "更新の確認に失敗しました。時間をおいて再試行してください。",
+     "openReleaseNotesFailed": "リリースノートの表示に失敗しました",
      "releaseNotes": "リリースノート",
-     "viewReleaseNotes": "このバージョンのリリースノートを見る",
-     "viewCurrentReleaseNotes": "現在のバージョンのリリースノートを見る",
 +    "openSourceLicense": "オープンソースライセンス",
      "officialWebsite": "公式サイト",
      "github": "GitHub",
      "starPrompt": "CC Switch がお役に立てたなら、GitHub でスターをお願いします。私たちにとって大きな励みになります",
-@@ -2504,6 +2505,17 @@
+@@ -2246,6 +2247,17 @@
      "modelOptionValuePlaceholder": "{\"order\": [\"baseten\"]}"
    },
    "providerPreset": {
@@ -1693,46 +1706,46 @@ index 22b7aac..3d89761 100644
 +      "ccodezhCodex": "CcodeZH の cx グループの API キーが必要です。Claude グループのキーは Codex には使えません。",
 +      "ccodezhThirdParty": "CcodeZH の cc-3 または cc-n グループの API キーが必要です。"
 +    },
-     "label": "プロバイダータイプ",
      "custom": "カスタム設定",
-     "other": "その他",
+     "searchAriaLabel": "プロバイダープリセットを検索",
+     "searchPlaceholder": "名前または URL で検索（例：kimi、智譜、openrouter）",
 diff --git a/src/i18n/locales/ko.json b/src/i18n/locales/ko.json
-index dfcb2e9..02d1557 100644
+index df7a25d..a5f580e 100644
 --- a/src/i18n/locales/ko.json
 +++ b/src/i18n/locales/ko.json
-@@ -1159,6 +1159,7 @@
+@@ -1019,6 +1019,7 @@
+     "checkUpdateFailed": "업데이트를 확인하지 못했습니다. 나중에 다시 시도해 주세요.",
+     "openReleaseNotesFailed": "릴리스 노트를 열지 못했습니다",
      "releaseNotes": "릴리스 노트",
-     "viewReleaseNotes": "이 버전의 릴리스 노트 보기",
-     "viewCurrentReleaseNotes": "현재 버전 릴리스 노트 보기",
 +    "openSourceLicense": "오픈 소스 라이선스",
      "officialWebsite": "공식 홈페이지",
      "github": "GitHub",
      "starPrompt": "CC Switch가 도움이 되었다면 GitHub에서 Star를 눌러 주세요. 개발에 큰 힘이 됩니다.",
 diff --git a/src/i18n/locales/ru.json b/src/i18n/locales/ru.json
-index 813c27d..4b9298d 100644
+index 1a42951..7df714b 100644
 --- a/src/i18n/locales/ru.json
 +++ b/src/i18n/locales/ru.json
-@@ -1159,6 +1159,7 @@
+@@ -1019,6 +1019,7 @@
+     "checkUpdateFailed": "Не удалось проверить обновления, попробуйте позже.",
+     "openReleaseNotesFailed": "Не удалось открыть примечания к выпуску",
      "releaseNotes": "Примечания к выпуску",
-     "viewReleaseNotes": "Показать примечания к выпуску для этой версии",
-     "viewCurrentReleaseNotes": "Показать примечания к текущей версии",
 +    "openSourceLicense": "Лицензия открытого ПО",
      "officialWebsite": "Официальный сайт",
      "github": "GitHub",
      "starPrompt": "Если CC Switch вам помог, поставьте звезду на GitHub — это очень важно для нас",
 diff --git a/src/i18n/locales/tr.json b/src/i18n/locales/tr.json
-index eeacd1f..5bfbe9a 100644
+index 50f75d8..5775dcb 100644
 --- a/src/i18n/locales/tr.json
 +++ b/src/i18n/locales/tr.json
-@@ -1159,6 +1159,7 @@
+@@ -1019,6 +1019,7 @@
+     "checkUpdateFailed": "Güncellemeler kontrol edilemedi. Lütfen daha sonra tekrar deneyin.",
+     "openReleaseNotesFailed": "Sürüm notları açılamadı",
      "releaseNotes": "Sürüm Notları",
-     "viewReleaseNotes": "Bu sürümün sürüm notlarını görüntüle",
-     "viewCurrentReleaseNotes": "Mevcut sürüm sürüm notlarını görüntüle",
 +    "openSourceLicense": "Açık kaynak lisansı",
      "officialWebsite": "Resmi Web Sitesi",
      "github": "GitHub",
      "starPrompt": "CC Switch size yardımcı olduysa lütfen GitHub’da bize yıldız verin — bu bizim için çok şey ifade ediyor",
-@@ -2417,6 +2418,17 @@
+@@ -2178,6 +2179,17 @@
      "modelOptionValuePlaceholder": "{\"order\": [\"baseten\"]}"
    },
    "providerPreset": {
@@ -1747,22 +1760,22 @@ index eeacd1f..5bfbe9a 100644
 +      "ccodezhCodex": "cx grubuna ait bir CcodeZH API anahtarı gerekir. Claude grubu anahtarları Codex için kullanılamaz.",
 +      "ccodezhThirdParty": "cc-3 veya cc-n grubuna ait bir CcodeZH API anahtarı gerekir."
 +    },
-     "label": "Sağlayıcı Ön Ayarı",
      "custom": "Özel Yapılandırma",
-     "other": "Diğer",
+     "searchAriaLabel": "Sağlayıcı ön ayarlarında arama yapın",
+     "searchPlaceholder": "Adı veya URL'yi arayın, ör. kimi, zhipu, açık yönlendirici",
 diff --git a/src/i18n/locales/zh-TW.json b/src/i18n/locales/zh-TW.json
-index 00a8a50..7500329 100644
+index 2e70016..81415d5 100644
 --- a/src/i18n/locales/zh-TW.json
 +++ b/src/i18n/locales/zh-TW.json
-@@ -1159,6 +1159,7 @@
+@@ -1019,6 +1019,7 @@
+     "checkUpdateFailed": "檢查更新失敗，請稍後重試。",
+     "openReleaseNotesFailed": "開啟更新日誌失敗",
      "releaseNotes": "更新日誌",
-     "viewReleaseNotes": "檢視該版本更新日誌",
-     "viewCurrentReleaseNotes": "檢視目前版本更新日誌",
 +    "openSourceLicense": "開源授權條款",
      "officialWebsite": "官方網站",
      "github": "GitHub",
      "starPrompt": "如果 CC Switch 幫到了你，請在 GitHub 點個 Star，這對我們意義重大",
-@@ -2504,6 +2505,17 @@
+@@ -2246,6 +2247,17 @@
      "modelOptionValuePlaceholder": "{\"order\": [\"baseten\"]}"
    },
    "providerPreset": {
@@ -1777,22 +1790,22 @@ index 00a8a50..7500329 100644
 +      "ccodezhCodex": "僅支援 CcodeZH 的 cx 分組 API Key；Claude 分組的 Key 不能用於 Codex。",
 +      "ccodezhThirdParty": "填入 CcodeZH 的 cc-3 或 cc-n 分組 API Key。"
 +    },
-     "label": "預設供應商",
      "custom": "自訂設定",
-     "other": "其他",
+     "searchAriaLabel": "搜尋預設供應商",
+     "searchPlaceholder": "搜尋名稱或網址，例如 kimi、智譜、openrouter",
 diff --git a/src/i18n/locales/zh.json b/src/i18n/locales/zh.json
-index d285737..22996d7 100644
+index 4c1781e..f67f3ff 100644
 --- a/src/i18n/locales/zh.json
 +++ b/src/i18n/locales/zh.json
-@@ -1159,6 +1159,7 @@
+@@ -1019,6 +1019,7 @@
+     "checkUpdateFailed": "检查更新失败，请稍后重试。",
+     "openReleaseNotesFailed": "打开更新日志失败",
      "releaseNotes": "更新日志",
-     "viewReleaseNotes": "查看该版本更新日志",
-     "viewCurrentReleaseNotes": "查看当前版本更新日志",
 +    "openSourceLicense": "开源许可证",
      "officialWebsite": "官方网站",
      "github": "GitHub",
      "starPrompt": "如果 CC Switch 帮到了你，请在 GitHub 点个 Star，这对我们意义重大",
-@@ -2504,6 +2505,17 @@
+@@ -2246,6 +2247,17 @@
      "modelOptionValuePlaceholder": "{\"order\": [\"baseten\"]}"
    },
    "providerPreset": {
@@ -1807,9 +1820,9 @@ index d285737..22996d7 100644
 +      "ccodezhCodex": "仅支持 CcodeZH 的 cx 分组 API Key；Claude 分组的 Key 不能用于 Codex。",
 +      "ccodezhThirdParty": "填写 CcodeZH 的 cc-3 或 cc-n 分组 API Key。"
 +    },
-     "label": "预设供应商",
      "custom": "自定义配置",
-     "other": "其他",
+     "searchAriaLabel": "搜索预设供应商",
+     "searchPlaceholder": "搜索名称或网址，例如 kimi、智谱、openrouter",
 diff --git a/tests/components/CleanLicense.test.tsx b/tests/components/CleanLicense.test.tsx
 new file mode 100644
 index 0000000..dfaf6e8
@@ -1837,10 +1850,10 @@ index 0000000..dfaf6e8
 +});
 diff --git a/tests/components/CleanProviders.test.tsx b/tests/components/CleanProviders.test.tsx
 new file mode 100644
-index 0000000..c60993b
+index 0000000..e9e22c7
 --- /dev/null
 +++ b/tests/components/CleanProviders.test.tsx
-@@ -0,0 +1,314 @@
+@@ -0,0 +1,372 @@
 +import { render, renderHook, screen } from "@testing-library/react";
 +import userEvent from "@testing-library/user-event";
 +import { describe, expect, it, vi } from "vitest";
@@ -1849,17 +1862,32 @@ index 0000000..c60993b
 +import { claudeDesktopProviderPresets } from "@/config/claudeDesktopProviderPresets";
 +import { codexProviderPresets } from "@/config/codexProviderPresets";
 +import { geminiProviderPresets } from "@/config/geminiProviderPresets";
-+import { grokBuildProviderPresets } from "@/config/grokBuildProviderPresets";
++import {
++  grokBuildOfficialPreset,
++  grokBuildProviderPresets,
++} from "@/config/grokBuildProviderPresets";
 +import { opencodeProviderPresets } from "@/config/opencodeProviderPresets";
 +import { openclawProviderPresets } from "@/config/openclawProviderPresets";
 +import { hermesProviderPresets } from "@/config/hermesProviderPresets";
 +import { piProviderPresets } from "@/config/piProviderPresets";
 +import { ompProviderPresets } from "@/config/ompProviderPresets";
 +import { mcodeProviderPresets } from "@/config/mcodeProviderPresets";
-+import { dshProviderPresets } from "@/config/dshProviderPresets";
-+import { kimiProviderPresets } from "@/config/kimiProviderPresets";
-+import { copilotProviderPresets } from "@/config/copilotProviderPresets";
-+import { workbuddyProviderPresets } from "@/config/workbuddyProviderPresets";
++import {
++  dshAccountPreset,
++  dshProviderPresets,
++} from "@/config/dshProviderPresets";
++import {
++  kimiAccountPreset,
++  kimiProviderPresets,
++} from "@/config/kimiProviderPresets";
++import {
++  copilotOfficialPreset,
++  copilotProviderPresets,
++} from "@/config/copilotProviderPresets";
++import {
++  workbuddyOfficialPreset,
++  workbuddyProviderPresets,
++} from "@/config/workbuddyProviderPresets";
 +import { codebuddyProviderPresets } from "@/config/codebuddyProviderPresets";
 +import {
 +  qoderAccountPreset,
@@ -1881,21 +1909,35 @@ index 0000000..c60993b
 +  ["codex", codexProviderPresets],
 +  ["gemini", geminiProviderPresets],
 +  ["agy", geminiProviderPresets],
-+  ["grokbuild", grokBuildProviderPresets],
++  ["grokbuild", [grokBuildOfficialPreset, ...grokBuildProviderPresets]],
 +  ["opencode", opencodeProviderPresets],
 +  ["openclaw", openclawProviderPresets],
 +  ["hermes", hermesProviderPresets],
 +  ["pi", piProviderPresets],
 +  ["omp", ompProviderPresets],
 +  ["mcode", mcodeProviderPresets],
-+  ["dsh", dshProviderPresets],
-+  ["kimi", kimiProviderPresets],
-+  ["copilot", copilotProviderPresets],
-+  ["workbuddy", workbuddyProviderPresets],
++  ["dsh", [dshAccountPreset, ...dshProviderPresets]],
++  ["kimi", [kimiAccountPreset, ...kimiProviderPresets]],
++  ["copilot", [copilotOfficialPreset, ...copilotProviderPresets]],
++  ["workbuddy", [workbuddyOfficialPreset, ...workbuddyProviderPresets]],
 +  ["codebuddy", codebuddyProviderPresets],
 +  ["zcode", zcodeProviderPresets],
 +  ["qoder", qoderProviderPresets],
 +];
++
++const officialAccounts: Record<string, string> = {
++  claude: "Claude Official",
++  "claude-desktop": "Claude Desktop Official",
++  codex: "OpenAI Official",
++  gemini: "Google Official",
++  agy: "Google Official",
++  grokbuild: "Grok Official",
++  dsh: "DeepSeek",
++  kimi: "Kimi Official",
++  copilot: "GitHub Copilot",
++  workbuddy: "WorkBuddy 官方登录",
++  codebuddy: "CodeBuddy Official",
++};
 +
 +const expectedServices: Record<string, string[]> = {
 +  claude: ["CodexZH", "CcodeZH"],
@@ -1909,7 +1951,7 @@ index 0000000..c60993b
 +
 +describe("clean provider picker", () => {
 +  it.each(catalogs)(
-+    "%s offers custom configuration and only its verified owned services",
++    "%s offers custom configuration with native login and verified services",
 +    async (app, presets) => {
 +      const choose = vi.fn();
 +      const user = userEvent.setup();
@@ -1926,8 +1968,18 @@ index 0000000..c60993b
 +
 +      // The exact allowlist also rejects accidental propagation into clients
 +      // without a documented protocol, and newly added upstream suppliers.
++      const officialIndex = presets.findIndex(
++        (preset) =>
++          preset.name === officialAccounts[app] &&
++          preset.category === "official",
++      );
++      if (officialAccounts[app])
++        expect(officialIndex).toBeGreaterThanOrEqual(0);
++      const official = presets[officialIndex];
++      const label = official?.nameKey ?? official?.name;
 +      const expected = [
 +        "providerPreset.custom",
++        ...(label ? [label] : []),
 +        ...(expectedServices[app] ?? []),
 +      ];
 +      expect(
@@ -1938,6 +1990,18 @@ index 0000000..c60993b
 +      expect(screen.queryByRole("link")).not.toBeInTheDocument();
 +      if (app === "zcode") {
 +        expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
++      }
++      if (label) {
++        const card = screen.getByRole("button", { name: label });
++        if (app === "codex")
++          expect(card).toHaveTextContent("providerPreset.loginWith.chatgpt");
++        await user.click(card);
++        expect(choose).toHaveBeenLastCalledWith(String(officialIndex));
++        await user.selectOptions(
++          screen.getByRole("combobox"),
++          String(officialIndex),
++        );
++        expect(choose).toHaveBeenNthCalledWith(2, String(officialIndex));
 +      }
 +      for (const service of expectedServices[app] ?? []) {
 +        await user.click(screen.getByRole("button", { name: service }));
@@ -1977,7 +2041,8 @@ index 0000000..c60993b
 +
 +  it.each(["global", "cn"] as const)(
 +    "keeps only Qoder %s login alongside custom configuration",
-+    (edition) => {
++    async (edition) => {
++      const choose = vi.fn();
 +      render(
 +        <ProviderPresetSelector
 +          selectedPresetId="custom"
@@ -1991,9 +2056,15 @@ index 0000000..c60993b
 +              preset,
 +            })),
 +          ]}
-+          onPresetChange={vi.fn()}
++          onPresetChange={choose}
 +        />,
 +      );
++      await userEvent.click(
++        screen.getByRole("button", {
++          name: qoderAccountPreset(edition).nameKey,
++        }),
++      );
++      expect(choose).toHaveBeenCalledWith(QODER_ACCOUNT_PRESET_ID);
 +      expect(
 +        screen
 +          .getAllByRole("option")

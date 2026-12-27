@@ -338,7 +338,7 @@ class Publisher:
 @media(max-width:480px){main{padding:32px 16px}.card,.verification{padding:20px}.grid{grid-template-columns:1fr}}
 </style></head><body><main><header><div class="eyebrow">本站推荐构建</div>
 <h1>CC Switch VERSION</h1>
-<p>移除官方内置供应商推荐与广告，仅保留 <strong>CodexZH</strong> 与 <strong>CcodeZH</strong> 两个自有供应商预设。API Key 由使用者自行填写，其他应用功能沿用上游。</p>
+<p>移除第三方供应商推荐与广告，保留客户端官方账号登录入口和 <strong>CodexZH</strong> 与 <strong>CcodeZH</strong> 两个自有供应商预设。API Key 由使用者自行填写，其他应用功能沿用上游。</p>
 <p class="muted">这是基于 CC Switch 的衍生构建，并非 CC Switch 官方发布。请按系统和处理器架构选择安装包。</p>
 <div class="tags"><span>上游版本 vVERSION</span><span>清理修订 rREVISION</span><span>TAG</span></div>
 </header><div class="grid">CARDS</div>
